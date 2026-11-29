@@ -54,9 +54,17 @@ typedef uint32_t wire_u32;  // replaces u_long in packet headers
 
 // ---------------------------------------------------------------------------------------------
 
-typedef in_addr PEER_ADDR;
+// Address that holds both v4 and v6. v4 is stored as IPv4-mapped (::ffff:a.b.c.d)
+typedef struct PEER_ADDR_T
+{
+	u_short	m_Family;			// AF_INET or AF_INET6
+	BYTE	m_bBytes[16];		// raw 16 bytes: v4-mapped or v6
+} PEER_ADDR;
+
 typedef u_short	PEER_PORT;
 typedef u_short	PEER_ID, *LPPEER_ID;
+
+#include "CommAddr.h"
 
 // ---------------------------------------------------------------------------------------------
 // Константы
@@ -75,7 +83,7 @@ typedef u_short	PEER_ID, *LPPEER_ID;
 #define MAX_QUEUE_LEN			4096		// Максимальная длина очереди пакетов
 											// ожидающих подтверждения
 #define MAX_PEERS				7			// Максимальное число хостов 
-#define CC_PROTO_VERSION		0x03		// Версия коммуникационного протокола
+#define CC_PROTO_VERSION		0x04		// Версия коммуникационного протокола
 #define MAX_PACKET_STAMP		0xEE6B2800	// Максимальный номер пакета (используется для идентификации)
 #define RECV_BUFFER_LENGTH		8192		// Размер приемного буфера (8 килобайт)
 #define MAX_HOST_NAME			32			// Максимальная длина имени хоста
@@ -100,9 +108,9 @@ typedef struct PEER_ENTRY
 
 // Wire sizes: fixed constants independent of sizeof(pointer)
 // PEER_ENTRY wire = everything up to and including m_szCCUID, excluding m_lpbUserData pointer.
-// Layout: m_ex_Addr(4) + m_ex_Port(2) + m_Id(2) + m_bAlive(4) + m_bOverNAT(4) +
-//         m_uLatency(2) + m_szUserName(32) + m_uUserDataSize(2) + m_dwUserDataTag(4) + m_szCCUID(23) = 79
-#define PEER_ENTRY_WIRE_SIZE  79
+// Layout: m_ex_Addr(18) + m_ex_Port(2) + m_Id(2) + m_bAlive(4) + m_bOverNAT(4) +
+//         m_uLatency(2) + m_szUserName(32) + m_uUserDataSize(2) + m_dwUserDataTag(4) + m_szCCUID(23) = 93
+#define PEER_ENTRY_WIRE_SIZE  93
 // CC_PK_RAW_FRAME header = m_lProto(4) + m_uType(2) + m_lStamp(4) + m_PeerId(2) = 12
 #define RAW_FRAME_HEADER_SIZE  12
 
@@ -191,7 +199,7 @@ typedef struct CC_PK_TRY_CONNECT
 	CHAR		m_szUserName[MAX_HOST_NAME];
 	CHAR		m_szCCUID[23];
 	u_short		m_uAddrCount;
-	DWORD		m_dwAddrList[];
+	PEER_ADDR	m_dwAddrList[];		// Локальные адреса клиента (v4 или v6, по m_uAddrCount)
 } *LPCC_PK_TRY_CONNECT;
 
 // CC_PT_CONNECT_OK
@@ -298,7 +306,7 @@ typedef struct CC_PK_LAN_RESPONSE
 // Discovered LAN server entry (client-side list)
 typedef struct LAN_SERVER_ENTRY
 {
-	in_addr		m_Addr;							// Server IP
+	PEER_ADDR	m_Addr;							// Server IP (v4 или v6)
 	u_short		m_uGamePort;					// Server game port
 	CHAR		m_szSessionName[MAX_HOST_NAME];
 	CHAR		m_szHostName[MAX_HOST_NAME];
@@ -475,7 +483,7 @@ protected:
 	PEER_ADDR	m_paServAddr;						//
 	PEER_PORT	m_paServPort;						// True port of game host (recieved from server)
 
-	DWORD		m_dwAddrList[8];					// Список адресов локальной машины в network order формате
+	PEER_ADDR	m_dwAddrList[8];					// Список адресов локальной машины
 	u_short		m_uAddrCount;						// Количество адресов локальной машины
 
 	DWORD		m_dwLastPacketTime;
@@ -559,10 +567,10 @@ protected:
 	BOOL QueueClearAll();
 	BOOL QueuePacketExists( wire_u32 lStamp );
 
-	BOOL SendConfirmDataPacket( sockaddr_in * lpSender, wire_u32 lStamp );
-	BOOL SendConnectReject( sockaddr_in *lpSender, u_short uReason );
-	BOOL SendConnectOk( sockaddr_in *lpSender, PEER_ID PeerId );
-	BOOL SendDropOk( sockaddr_in *lpSender );
+	BOOL SendConfirmDataPacket(sockaddr_storage* lpSender, wire_u32 lStamp);
+	BOOL SendConnectReject(sockaddr_storage* lpSender, u_short uReason);
+	BOOL SendConnectOk(sockaddr_storage* lpSender, PEER_ID PeerId);
+	BOOL SendDropOk(sockaddr_storage* lpSender);
 
 	BOOL SendNewName( PEER_ID PeerId );		// Отсылает информацию о имени	(сервер)
 	BOOL SendNewData( PEER_ID PeerId );		// Отсылает информацию о дате	(сервер)

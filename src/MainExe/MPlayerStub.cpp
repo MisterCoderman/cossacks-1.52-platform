@@ -829,9 +829,12 @@ void LBEnumerateLanSessions(ListBox* LB)
 		LAN_SERVER_ENTRY* srv = IPCORE.GetLanServer(i);
 		if (!srv) continue;
 
+		char szAddr[64];
+		PeerAddr_ToString(srv->m_Addr, szAddr, sizeof(szAddr));
+
 		char displayName[128];
 		snprintf(displayName, sizeof(displayName), "%s (%s)",
-				 srv->m_szSessionName, inet_ntoa(srv->m_Addr));
+			srv->m_szSessionName, szAddr);
 
 		// Param1 encodes: low byte = current players, next byte = max players, high word = options
 		int param = (srv->m_uPlayerCount & 0xFF) | ((srv->m_uMaxPlayers & 0xFF) << 8);
@@ -938,7 +941,10 @@ bool MPL_JoinLanGame(int ID)
 				IPCORE.StopLanDiscovery();
 
 				// Set IPADDR to the selected server's IP
-				strncpy(IPADDR, inet_ntoa(srv->m_Addr), sizeof(IPADDR) - 1);
+				char szAddr[64];
+				PeerAddr_ToString(srv->m_Addr, szAddr, sizeof(szAddr));
+				strncpy(IPADDR, szAddr, sizeof(IPADDR) - 1);
+
 				IPADDR[sizeof(IPADDR) - 1] = '\0';
 				u_short gamePort = srv->m_uGamePort;
 

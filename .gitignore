@@ -1,0 +1,15 @@
+# Артефакты сборки
+build/obj/
+build/x86obj/
+build/logs/
+web/dmcr.wasm
+FAIL
+
+# Стороннее и окружения
+emsdk/
+node_modules/
+src/.vs/
+
+# Данные и бинарники (если решите не хранить)
+Prod/game/
+web/data/

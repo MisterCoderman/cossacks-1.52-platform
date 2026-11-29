@@ -161,7 +161,12 @@ BOOL CCommCore::SendLanQuery()
 	for (int i = 0; i < m_uAddrCount; i++)
 	{
 		// Compute subnet broadcast: IP | ~netmask (assume /24 for simplicity)
-		uint32_t ip = ntohl(m_dwAddrList[i]);
+		if (m_dwAddrList[i].m_Family != AF_INET)
+			continue;						// subnet broadcast считаем только для v4
+		uint32_t ip;
+		memcpy(&ip, m_dwAddrList[i].m_bBytes + 12, 4);	// младшие 4 байта v4-mapped = s_addr (network order)
+		ip = ntohl(ip);
+
 		uint32_t subnetBroadcast = (ip & 0xFFFFFF00) | 0xFF;
 
 		broadcastAddr.sin_addr.s_addr = htonl(subnetBroadcast);
@@ -242,10 +247,12 @@ BOOL CCommCore::PollLanDiscovery()
 				pResp->m_uPlayerCount, pResp->m_uMaxPlayers);
 
 		// Check if this server is already in our list (update if so)
+		PEER_ADDR paSender;
+		PeerAddr_FromSockaddr(paSender, (sockaddr*)&senderAddr);
 		BOOL found = FALSE;
 		for (int i = 0; i < m_uLanServerCount; i++)
 		{
-			if (m_LanServers[i].m_Addr.s_addr == senderAddr.sin_addr.s_addr &&
+			if (PeerAddr_Equal(m_LanServers[i].m_Addr, paSender) &&
 				m_LanServers[i].m_uGamePort == pResp->m_uGamePort)
 			{
 				// Update existing entry
@@ -263,7 +270,7 @@ BOOL CCommCore::PollLanDiscovery()
 		if (!found && m_uLanServerCount < MAX_LAN_SERVERS)
 		{
 			LAN_SERVER_ENTRY* entry = &m_LanServers[m_uLanServerCount];
-			entry->m_Addr = senderAddr.sin_addr;
+			PeerAddr_FromSockaddr(entry->m_Addr, (sockaddr*)&senderAddr);
 			entry->m_uGamePort = pResp->m_uGamePort;
 			strncpy(entry->m_szSessionName, pResp->m_szSessionName, MAX_HOST_NAME - 1);
 			entry->m_szSessionName[MAX_HOST_NAME - 1] = '\0';

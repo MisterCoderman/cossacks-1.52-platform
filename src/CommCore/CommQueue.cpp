@@ -28,7 +28,7 @@ BOOL CCommCore::QueueAddPacket(PEER_ADDR			PeerAddr,
 
 	m_FrameList[m_uFrameCount].m_lpFrame = lpRawFrame;
 	m_FrameList[m_uFrameCount].m_uSize = uSize;
-	m_FrameList[m_uFrameCount].m_PeerAddr.s_addr = PeerAddr.s_addr;
+	m_FrameList[m_uFrameCount].m_PeerAddr = PeerAddr;
 	m_FrameList[m_uFrameCount].m_PeerPort = PeerPort;
 	m_FrameList[m_uFrameCount].m_dwSendTime = GetTickCount();
 	m_FrameList[m_uFrameCount].m_uRetrCount = 0;

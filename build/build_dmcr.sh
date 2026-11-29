@@ -9,7 +9,7 @@ LOG=$COS_ROOT/build/logs; mkdir -p "$OBJ" "$LOG"
 # 1) engine objects (rebuild — platform_types.h changed)
 MAIN_SRCS=$(sed -n '/set(MAIN_SOURCES/,/^)/p' "$MAIN/CMakeLists.txt" | grep -E '\.cpp' | sed 's/[[:space:]]//g')
 MAIN_SRCS="$MAIN_SRCS MPlayerStub.cpp SdlEventBridge.cpp WebInput.cpp WebRender.cpp WebSound.cpp SDLStubs.cpp WebNet.cpp"
-CC_SRCS="CommCore CommInet CommInit CommLanDiscovery CommPeers CommPing CommQueue CommRaw CommRecv CommServerList"
+CC_SRCS="CommAddr CommCore CommInet CommInit CommLanDiscovery CommPeers CommPing CommQueue CommRaw CommRecv CommServerList"
 # Original GameSpy Chat SDK (restored verbatim - see src/IChat/cos_chat_net.h) + its C++ wrapper +
 # the room-browser UI + WebChat.cpp's socket-shim implementation. The .c files are genuine 1999-2001
 # C (K&R-style old function definitions in md5c.c, implicit void*->T* conversions throughout) -

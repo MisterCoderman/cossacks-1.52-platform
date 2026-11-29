@@ -278,97 +278,98 @@ BOOL CCommCore::SendToPeer( PEER_ID piNumber, LPBYTE lpbBuffer, u_short uSize, B
 
 // ---------------------------------------------------------------------------------------------
 
-BOOL CCommCore::SendConfirmDataPacket( sockaddr_in *lpSender, wire_u32 lStamp )
+BOOL CCommCore::SendConfirmDataPacket(sockaddr_storage* lpSender, wire_u32 lStamp)
 {
-	_log_message( "SendConfirmDataPacket()" );
+	_log_message("SendConfirmDataPacket()");
 
 	CC_PK_FRAME_CONFIRM		ConfPacket;
 
 	ConfPacket.m_lConfirmStamp = lStamp;
 
-	if (!SendRawPacket( lpSender->sin_addr,
-		lpSender->sin_port,
-		CC_PT_FRAME_CONFIRM,
-		(LPBYTE) &ConfPacket,
-		sizeof( CC_PK_FRAME_CONFIRM ),
-		FALSE,
-		FALSE ))
-		return FALSE;
+	PEER_ADDR pa;
+	PeerAddr_FromSockaddr(pa, (sockaddr*)lpSender);
 
-	return TRUE;
+	return SendRawPacket(pa,
+		Sockaddr_Port(*lpSender),
+		CC_PT_FRAME_CONFIRM,
+		(LPBYTE)&ConfPacket,
+		sizeof(CC_PK_FRAME_CONFIRM),
+		FALSE,
+		FALSE);
 }
 
 // ---------------------------------------------------------------------------------------------
 
-BOOL CCommCore::SendConnectReject( sockaddr_in *lpSender, u_short uReason )
+BOOL CCommCore::SendConnectReject(sockaddr_storage* lpSender, u_short uReason)
 {
-	_log_message( "SendConnectReject()" );
+	_log_message("SendConnectReject()");
 
 	CC_PK_CONNECT_REJECT	RejectPacket;
 
 	RejectPacket.m_uReason = uReason;
 
-	if (!SendRawPacket( lpSender->sin_addr,
-		lpSender->sin_port,
-		CC_PT_CONNECT_REJECT,
-		(LPBYTE) &RejectPacket,
-		sizeof( CC_PK_CONNECT_REJECT ),
-		TRUE,
-		FALSE ))
-		return FALSE;
+	PEER_ADDR pa;
+	PeerAddr_FromSockaddr(pa, (sockaddr*)lpSender);
 
-	return TRUE;
+	return SendRawPacket(pa,
+		Sockaddr_Port(*lpSender),
+		CC_PT_CONNECT_REJECT,
+		(LPBYTE)&RejectPacket,
+		sizeof(CC_PK_CONNECT_REJECT),
+		TRUE,
+		FALSE);
 }
 
 // ---------------------------------------------------------------------------------------------
 
-BOOL CCommCore::SendConnectOk( sockaddr_in *lpSender, PEER_ID PeerId )
+BOOL CCommCore::SendConnectOk(sockaddr_storage* lpSender, PEER_ID PeerId)
 {
-	_log_message( "SendConnectOk()" );
+	_log_message("SendConnectOk()");
 
-	fprintf(stderr, "[CC] SendConnectOk to %s:%u peerId=%u session='%s' options=%u\n",
-		inet_ntoa(lpSender->sin_addr), ntohs(lpSender->sin_port),
-		PeerId, m_szSessionName, m_dwOptions);
+	char szPeer[64];
+	Sockaddr_LogStr(*lpSender, szPeer, sizeof(szPeer));
+	fprintf(stderr, "[CC] SendConnectOk to %s peerId=%u session='%s' options=%u\n",
+		szPeer, PeerId, m_szSessionName, m_dwOptions);
 
 	CC_PK_CONNECT_OK	ConnectOkPacket;
 
 	ConnectOkPacket.m_Id = PeerId;
 	ConnectOkPacket.m_dwOptions = m_dwOptions;
 
-	strcpy( ConnectOkPacket.m_szSessionName, m_szSessionName );
+	strcpy(ConnectOkPacket.m_szSessionName, m_szSessionName);
 
-	if (!SendRawPacket( lpSender->sin_addr,
-		lpSender->sin_port,
+	PEER_ADDR pa;
+	PeerAddr_FromSockaddr(pa, (sockaddr*)lpSender);
+
+	return SendRawPacket(pa,
+		Sockaddr_Port(*lpSender),
 		CC_PT_CONNECT_OK,
-		(LPBYTE) &ConnectOkPacket,
-		sizeof( CC_PK_CONNECT_OK ),
+		(LPBYTE)&ConnectOkPacket,
+		sizeof(CC_PK_CONNECT_OK),
 		TRUE,
-		FALSE ))
-		return FALSE;
-
-	return TRUE;
+		FALSE);
 }
 
 // ---------------------------------------------------------------------------------------------
 
-BOOL CCommCore::SendDropOk( sockaddr_in *lpSender )
+BOOL CCommCore::SendDropOk(sockaddr_storage* lpSender)
 {
-	_log_message( "SendDropOk()" );
+	_log_message("SendDropOk()");
 
 	CC_PK_HOST_DROP_OK	HostDropOkPacket;
 
 	HostDropOkPacket.m_dwReserved = 0x00;
 
-	if (!SendRawPacket( lpSender->sin_addr,
-		lpSender->sin_port,
-		CC_PT_HOST_DROP_OK,
-		(LPBYTE) &HostDropOkPacket,
-		sizeof( CC_PK_HOST_DROP_OK ),
-		TRUE,
-		FALSE ))
-		return FALSE;
+	PEER_ADDR pa;
+	PeerAddr_FromSockaddr(pa, (sockaddr*)lpSender);
 
-	return TRUE;
+	return SendRawPacket(pa,
+		Sockaddr_Port(*lpSender),
+		CC_PT_HOST_DROP_OK,
+		(LPBYTE)&HostDropOkPacket,
+		sizeof(CC_PK_HOST_DROP_OK),
+		TRUE,
+		FALSE);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -563,18 +564,20 @@ BOOL CCommCore::IsOverNAT( PEER_ID PeerId )
 }
 
 // ---------------------------------------------------------------------------------------------
-VOID CCommCore::GetServerAddress( LPSTR lpszServerAddress )
+VOID CCommCore::GetServerAddress(LPSTR lpszServerAddress)
 {
 	if (lpszServerAddress)
-	{
-		strcpy( lpszServerAddress, inet_ntoa( m_paServAddr ) );
-	}
+		PeerAddr_ToString(m_paServAddr, lpszServerAddress, 64);
 }
 // ---------------------------------------------------------------------------------------------
 
-BOOL CCommCore::SendUdpHolePunch( sockaddr *server, char *content, const int content_len )
+BOOL CCommCore::SendUdpHolePunch(sockaddr* server, char* content, const int content_len)
 {
-	const int res = sendto( m_DataSocket, content, content_len, 0, server, sizeof( sockaddr_in ) );
+	int salen = (server->sa_family == AF_INET6)
+		? sizeof(sockaddr_in6)
+		: sizeof(sockaddr_in);
+
+	const int res = sendto(m_DataSocket, content, content_len, 0, server, salen);
 
 	if (SOCKET_ERROR == res)
 	{
