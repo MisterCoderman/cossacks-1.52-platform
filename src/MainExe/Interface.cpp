@@ -10155,7 +10155,7 @@ int ProcessComplexQuestion(int Nx, char* Bmp1, byte or1, char* Text1, char* Bmp2
 	for (int j = 0; j < LL; j++)if (Quest[j] == '|')NTB++;
 	x0 = Lx / 2 / NTB;
 	int DX = Lx / NTB;
-	char cc[128];
+	char cc[1024];
 	int pos;
 	for (int q = 0; q < NTB; q++)
 	{
@@ -10291,7 +10291,7 @@ int ProcessMultilineQuestion(int Nx, char* Bmp1, byte or1, char* Text1, char* Qu
 	int dst = 40;
 	//int Ny1=Ny+((NTB*dst)>>6);
 	int qy0 = y0 + 32;//Ny1*64-dst*NTB+10;
-	char cc[128];
+	char cc[1024];
 	int pos;
 	TextViewer* TVQ[16];
 	for (int q = 0; q < NTB; q++)
