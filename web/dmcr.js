@@ -76,7 +76,7 @@ var ENVIRONMENT_IS_SHELL = !ENVIRONMENT_IS_WEB && !ENVIRONMENT_IS_NODE && !ENVIR
 
 // --pre-jses are emitted after the Module integration code, so that they can
 // refer to Module (if they choose; they can also define Module)
-// include: C:\Users\KSA81\AppData\Local\Temp\tmpnemn8438.js
+// include: C:\Users\KSA81\AppData\Local\Temp\tmpijrjdewz.js
 
   if (!Module['expectedDataFileDownloads']) Module['expectedDataFileDownloads'] = 0;
   Module['expectedDataFileDownloads']++;
@@ -95,7 +95,7 @@ var ENVIRONMENT_IS_SHELL = !ENVIRONMENT_IS_WEB && !ENVIRONMENT_IS_NODE && !ENVIR
         // web worker
         PACKAGE_PATH = encodeURIComponent(location.pathname.substring(0, location.pathname.lastIndexOf('/')) + '/');
       }
-      var PACKAGE_NAME = 'E:/galaxy_group/Projects/Sources/Design/cossacks-1.52-platform/web/dmcr.data';
+      var PACKAGE_NAME = 'E:/Galaxy_Group/Projects/Sources/Design/cossacks-1.52-platform/web/dmcr.data';
       var REMOTE_PACKAGE_BASE = 'dmcr.data';
       var REMOTE_PACKAGE_NAME = Module['locateFile'] ? Module['locateFile'](REMOTE_PACKAGE_BASE, '') : REMOTE_PACKAGE_BASE;
       var REMOTE_PACKAGE_SIZE = metadata['remote_package_size'];
@@ -178,9 +178,9 @@ Module['FS_createPath']("/", "ai", true, true);
             // canOwn this data in the filesystem, it is a slice into the heap that will never change
         Module['FS_createDataFile'](name, null, data, true, true, true);
           }
-          Module['removeRunDependency']('datafile_E:/galaxy_group/Projects/Sources/Design/cossacks-1.52-platform/web/dmcr.data');
+          Module['removeRunDependency']('datafile_E:/Galaxy_Group/Projects/Sources/Design/cossacks-1.52-platform/web/dmcr.data');
       }
-      Module['addRunDependency']('datafile_E:/galaxy_group/Projects/Sources/Design/cossacks-1.52-platform/web/dmcr.data');
+      Module['addRunDependency']('datafile_E:/Galaxy_Group/Projects/Sources/Design/cossacks-1.52-platform/web/dmcr.data');
 
       if (!Module['preloadResults']) Module['preloadResults'] = {};
 
@@ -204,21 +204,21 @@ Module['FS_createPath']("/", "ai", true, true);
 
   })();
 
-// end include: C:\Users\KSA81\AppData\Local\Temp\tmpnemn8438.js
-// include: C:\Users\KSA81\AppData\Local\Temp\tmpy3bffddk.js
+// end include: C:\Users\KSA81\AppData\Local\Temp\tmpijrjdewz.js
+// include: C:\Users\KSA81\AppData\Local\Temp\tmpjux5rg0x.js
 
     // All the pre-js content up to here must remain later on, we need to run
     // it.
     if ((typeof ENVIRONMENT_IS_WASM_WORKER !== 'undefined' && ENVIRONMENT_IS_WASM_WORKER) || (typeof ENVIRONMENT_IS_PTHREAD !== 'undefined' && ENVIRONMENT_IS_PTHREAD) || (typeof ENVIRONMENT_IS_AUDIO_WORKLET !== 'undefined' && ENVIRONMENT_IS_AUDIO_WORKLET)) Module['preRun'] = [];
     var necessaryPreJSTasks = Module['preRun'].slice();
-  // end include: C:\Users\KSA81\AppData\Local\Temp\tmpy3bffddk.js
-// include: C:\Users\KSA81\AppData\Local\Temp\tmphi421g12.js
+  // end include: C:\Users\KSA81\AppData\Local\Temp\tmpjux5rg0x.js
+// include: C:\Users\KSA81\AppData\Local\Temp\tmpat1831z0.js
 
     if (!Module['preRun']) throw 'Module.preRun should exist because file support used it; did a pre-js delete it?';
     necessaryPreJSTasks.forEach((task) => {
       if (!Module['preRun'].includes(task)) throw 'All preRun tasks that exist before user pre-js code should remain after; did you replace Module or modify Module.preRun?';
     });
-  // end include: C:\Users\KSA81\AppData\Local\Temp\tmphi421g12.js
+  // end include: C:\Users\KSA81\AppData\Local\Temp\tmpat1831z0.js
 
 
 var programArgs = [];
@@ -1048,7 +1048,7 @@ async function createWasm() {
   
       // Only cache full string reads (when maxBytesToRead is omitted).
       // We use `== null` here since its shorter than `=== undefined`
-      var useCache = maxBytesToRead == null && ptr >= 8388608 && ptr < 8579964;
+      var useCache = maxBytesToRead == null && ptr >= 8388608 && ptr < 8580044;
       if (useCache) {
         var rtn = UTF8ToString_cache[ptr];
         if (rtn != null) {
@@ -9317,25 +9317,26 @@ function checkIncomingModuleAPI() {
   ignoredModuleProp('wasmBinary');
 }
 var ASM_CONSTS = {
-  8585028: () => { return (typeof COS_DATA_STATE!=='undefined' && COS_DATA_STATE.base==='data/ru')?1:0; },  
- 8585117: () => { return Math.round(screen.width * (window.devicePixelRatio || 1)); },  
- 8585187: () => { return Math.round(screen.height * (window.devicePixelRatio || 1)); },  
- 8585258: () => { if (window.cosOnExit) window.cosOnExit(); },  
- 8585304: () => { if (document.fullscreenElement || document.webkitFullscreenElement) return 1; if (window.cosElectron && window.cosElectron.isFullscreen && window.cosElectron.isFullscreen()) return 1; return 0; },  
- 8585502: () => { return (Module.canvas && Module.canvas.clientWidth ) ? (Module.canvas.clientWidth *(window.devicePixelRatio||1))|0 : 0; },  
- 8585626: () => { return (Module.canvas && Module.canvas.clientHeight) ? (Module.canvas.clientHeight *(window.devicePixelRatio||1))|0 : 0; },  
- 8585751: ($0) => { window.__cosInGame=$0; try{ document.body.classList.toggle('ingame', !!$0); }catch(e){} },  
- 8585843: () => { return Math.round(screen.width * (window.devicePixelRatio || 1)); },  
- 8585913: () => { return Math.round(screen.height * (window.devicePixelRatio || 1)); },  
- 8585984: () => { return (typeof COS_DATA_STATE !== 'undefined' && COS_DATA_STATE.base === 'data/ru') ? 1 : 0; },  
- 8586081: () => { var c=Module.canvas; return c ? c.width : 0; },  
- 8586130: () => { var c=Module.canvas; return c ? c.height : 0; },  
- 8586180: () => { var c=Module.canvas; return c ? (c.clientWidth||1) : 1; },  
- 8586240: () => { var c=Module.canvas; return c ? (c.clientHeight||1) : 1; },  
- 8586301: () => { if (!Module.__wrHooked) { Module.__wrHooked = 1; var c = Module.canvas; c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); Module.__wrLost = 1; console.warn('[webgl] context LOST (backgrounded tab?) — will rebuild on restore'); }, false); c.addEventListener('webglcontextrestored', function () { Module.__wrRestored = 1; console.warn('[webgl] context restored — rebuilding pipeline'); }, false); } },  
- 8586730: ($0, $1) => { var c=Module.canvas; if (c && (c.width!=$0 || c.height!=$1)){ c.width=$0; c.height=$1; } },  
- 8586823: () => { return Module.__wrLost ? 1 : 0; },  
- 8586859: () => { Module.__wrLost = 0; Module.__wrRestored = 0; }
+  8585092: ($0, $1, $2, $3, $4, $5, $6, $7, $8) => { console.log("RandMap: terrain open FAILED len=", $0, " n=", $1, $2, $3, $4, $5, $6, $7, $8); },  
+ 8585185: () => { return (typeof COS_DATA_STATE!=='undefined' && COS_DATA_STATE.base==='data/ru')?1:0; },  
+ 8585274: () => { return Math.round(screen.width * (window.devicePixelRatio || 1)); },  
+ 8585344: () => { return Math.round(screen.height * (window.devicePixelRatio || 1)); },  
+ 8585415: () => { if (window.cosOnExit) window.cosOnExit(); },  
+ 8585461: () => { if (document.fullscreenElement || document.webkitFullscreenElement) return 1; if (window.cosElectron && window.cosElectron.isFullscreen && window.cosElectron.isFullscreen()) return 1; return 0; },  
+ 8585659: () => { return (Module.canvas && Module.canvas.clientWidth ) ? (Module.canvas.clientWidth *(window.devicePixelRatio||1))|0 : 0; },  
+ 8585783: () => { return (Module.canvas && Module.canvas.clientHeight) ? (Module.canvas.clientHeight *(window.devicePixelRatio||1))|0 : 0; },  
+ 8585908: ($0) => { window.__cosInGame=$0; try{ document.body.classList.toggle('ingame', !!$0); }catch(e){} },  
+ 8586000: () => { return Math.round(screen.width * (window.devicePixelRatio || 1)); },  
+ 8586070: () => { return Math.round(screen.height * (window.devicePixelRatio || 1)); },  
+ 8586141: () => { return (typeof COS_DATA_STATE !== 'undefined' && COS_DATA_STATE.base === 'data/ru') ? 1 : 0; },  
+ 8586238: () => { var c=Module.canvas; return c ? c.width : 0; },  
+ 8586287: () => { var c=Module.canvas; return c ? c.height : 0; },  
+ 8586337: () => { var c=Module.canvas; return c ? (c.clientWidth||1) : 1; },  
+ 8586397: () => { var c=Module.canvas; return c ? (c.clientHeight||1) : 1; },  
+ 8586458: () => { if (!Module.__wrHooked) { Module.__wrHooked = 1; var c = Module.canvas; c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); Module.__wrLost = 1; console.warn('[webgl] context LOST (backgrounded tab?) — will rebuild on restore'); }, false); c.addEventListener('webglcontextrestored', function () { Module.__wrRestored = 1; console.warn('[webgl] context restored — rebuilding pipeline'); }, false); } },  
+ 8586887: ($0, $1) => { var c=Module.canvas; if (c && (c.width!=$0 || c.height!=$1)){ c.width=$0; c.height=$1; } },  
+ 8586980: () => { return Module.__wrLost ? 1 : 0; },  
+ 8587016: () => { Module.__wrLost = 0; Module.__wrRestored = 0; }
 };
 
 // Imports from the Wasm binary.

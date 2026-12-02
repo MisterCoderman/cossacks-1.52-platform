@@ -1,15 +1,28 @@
-# Артефакты сборки
+﻿# Build artifacts
 build/obj/
 build/x86obj/
 build/logs/
 web/dmcr.wasm
 FAIL
 
-# Стороннее и окружения
+# Third-party / environment
 emsdk/
 node_modules/
 src/.vs/
 
-# Данные и бинарники (если решите не хранить)
+# Data and binaries
 Prod/game/
 web/data/
+
+# Electron-builder output
+Prod/electron/dist/win-unpacked/
+Prod/electron/dist/builder-debug.yml
+Prod/electron/dist/builder-effective-config.yaml
+Prod/server/public/
+
+# Dumps
+dump/
+
+# Visual Studio / gpview output
+*.pdb
+gpview/x64/Release/out_multiopt_ru*/

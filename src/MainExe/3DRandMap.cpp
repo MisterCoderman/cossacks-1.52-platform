@@ -41,6 +41,9 @@
 
 #include <emscripten.h>
 
+
+
+
 extern PlayerInfo PINFO[8];
 
 
@@ -1685,11 +1688,6 @@ void CreateMapByName(char* Name)
 		int L5 = LN > 5 ? RD.STY[Style].Players[5].NPlayers : -1;
 		int L6 = LN > 6 ? RD.STY[Style].Players[6].NPlayers : -1;
 		int L7 = LN > 7 ? RD.STY[Style].Players[7].NPlayers : -1;
-		EM_ASM(
-			console.log("MapByName: NNeed=", $0, " Style=", $1, " Play=", $2, " NPl=", $3,
-				" layouts:", $4, $5, $6, $7, $8, $9, $10, $11);
-		, NNeed, Style, Play, LN, L0, L1, L2, L3, L4, L5, L6, L7);
-
 	}
 
 
@@ -3447,9 +3445,6 @@ bool CreateRandomTerrain(char* Name, int NPlay, int MountStyle,
 		RSeek(RF, file_offset_1);
 		RBlockRead(RF, TERR, file_offset_2 - file_offset_1);
 		RClose(RF);
-		EM_ASM(console.log("RandMap: TERR loaded NPlay=", $0, " NIDS=", $1, " NPlaces=", $2);
-		, NPlay, TERR->NIDS, TERR->NPlaces);
-
 
 		int DAT = 0;
 		int RPOS = 0;
@@ -3693,10 +3688,6 @@ bool CreateRandomTerrain(char* Name, int NPlay, int MountStyle,
 			sprintf(emsg, "RandMap: eight_players_need synthetic start %d,%d (minD=%d)", bx, by, best);
 			ErrM(emsg);
 
-			EM_ASM(
-				console.log("RandMap: synthetic start", $0, $1, $2);
-			, bx, by, best
-				);
 		}
 		GPROG.SetCurrentStage('NTDL');
 
@@ -3780,10 +3771,7 @@ bool CreateRandomTerrain(char* Name, int NPlay, int MountStyle,
 		GenerateNationalResources("Pieces\\MINA0.LST",
 			"Pieces\\TRSS.LST", "Pieces\\STNN0.LST",
 			Ng, NI, Nc, NPlSend, Units, GenIndex);
-
-		EM_ASM(console.log("RandMap: terrain DONE"););
-
-
+		
 		int maxx = msx << 5;
 		int HH = 24;
 
@@ -3834,8 +3822,6 @@ bool CreateRandomTerrain(char* Name, int NPlay, int MountStyle,
 		CreateInfoMap();
 
 		NATIONS[7].Geology = true;
-
-		EM_ASM(console.log("RandMap: CreateRandomTerrain OK"););
 
 		return true;
 	}
