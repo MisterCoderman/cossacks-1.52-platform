@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project>
+	<paths>
+		<left>E:\galaxy_group\Projects\Sources\Design\cossacks-1.52-platform\gpview\x64\Release\out\en\pic095.bmp</left>
+		<right>E:\galaxy_group\Projects\Sources\Design\cossacks-1.52-platform\gpview\x64\Release\out\ru\pic095.bmp</right>
+		<filter>*.*</filter>
+		<subfolders>1</subfolders>
+		<left-readonly>1</left-readonly>
+		<right-readonly>1</right-readonly>
+		<window-type>4</window-type>
+		<white-spaces>0</white-spaces>
+		<ignore-blank-lines>0</ignore-blank-lines>
+		<ignore-case>0</ignore-case>
+		<ignore-carriage-return-diff>0</ignore-carriage-return-diff>
+		<ignore-numbers>0</ignore-numbers>
+		<ignore-codepage-diff>0</ignore-codepage-diff>
+		<ignore-missing-trailing-eol>0</ignore-missing-trailing-eol>
+		<ignore-line-breaks>0</ignore-line-breaks>
+		<ignore-comment-diff>0</ignore-comment-diff>
+		<compare-method>2</compare-method>
+	</paths>
+</project>

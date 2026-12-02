@@ -3595,7 +3595,7 @@ ffe2:
 		FILE* F1 = fopen("comp.opt", "r");
 		if (F1)
 		{
-			for (int i = 0; i < 6; i++)
+			for (int i = 0; i < 7; i++)          // было i < 6
 			{
 				int h = 0;
 				int z = fscanf(F1, "%d", &h);
@@ -3613,6 +3613,7 @@ ffe2:
 			COMPS[1]->CurLine = 1;
 		}
 	}
+
 
 	char* ONLY = GetTextByID("ONLYOU");
 	int NCS0 = 0;
@@ -4881,7 +4882,7 @@ ffe2:
 							{
 								msk |= 1 << ColorBack[j]->Nation;
 							}
-							for (int j = NPlayers; j < 7; j++)
+							for (int j = NPlayers; j < 8; j++)          // было j < 7
 							{
 								if (COMPS[j]->Visible && COMPS[j]->CurLine)
 								{
@@ -4889,7 +4890,7 @@ ffe2:
 								}
 							}
 							int defc = -1;
-							for (int j = 0; j < 7 && defc == -1; j++)
+							for (int j = 0; j < 8 && defc == -1; j++)   // было j < 7
 							{
 								if (!(msk & (1 << j)))
 								{
@@ -4898,10 +4899,10 @@ ffe2:
 							}
 							if (defc == -1)
 							{
-								defc = 0;
+								defc = 0; // после правки недостижимо, оставлено на всякий случай
 							}
 							ColorBack[i]->Nation = defc;
-							AliasBack[i]->Nation = 7;
+							AliasBack[i]->Nation = 0;      // было 7 — теперь «нет команды»
 						}
 
 						if (!SINGLE)
@@ -5294,13 +5295,14 @@ ffe2:
 		FILE* Fx = fopen("comp.opt", "wt");
 		if (Fx)
 		{
-			for (int i = 0; i < 6; i++)
+			for (int i = 0; i < 7; i++)          // было i < 6
 			{
 				fprintf(Fx, "%d ", COMPS[i + 1]->CurLine);
 			}
 			fclose(Fx);
 		}
 	}
+
 
 	if (Host && PlayerMenuMode != -1)
 	{

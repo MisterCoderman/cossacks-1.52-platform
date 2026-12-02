@@ -1079,5 +1079,5 @@ setInterval(() => {
   pruneRooms();
 }, 25000);
 
-server.listen(WS_PORT, '0.0.0.0', () =>
+server.listen(WS_PORT, '::', () =>
   console.log(`cossacks master listening ws=:${WS_PORT} udp=:${UDP_PORT} (status: /status)`));

@@ -72,7 +72,7 @@ BOOL CCommCore::ProcessServerList(LPCC_PK_SERVER_LIST lpServerList)
 	// ----------------------------------------------------------------------
 	for (i = 0; i < OldPeerCount; i++) {
 		ppaExPort[i] = m_PeerList[i].m_ex_Port;
-		paaExAddr[i].s_addr = m_PeerList[i].m_ex_Addr.s_addr;
+		paaExAddr[i] = m_PeerList[i].m_ex_Addr;
 		piaId[i] = m_PeerList[i].m_Id;
 	};
 	// ----------------------------------------------------------------------
@@ -104,10 +104,11 @@ BOOL CCommCore::ProcessServerList(LPCC_PK_SERVER_LIST lpServerList)
 		for (int j = 0; j < OldPeerCount; j++) {
 			if (m_PeerList[i].m_Id == piaId[j]) {
 				if ((m_PeerList[i].m_ex_Port != ppaExPort[j]) ||
-					(m_PeerList[i].m_ex_Addr.s_addr != paaExAddr[j].s_addr)) {
+					(!PeerAddr_Equal(m_PeerList[i].m_ex_Addr, paaExAddr[j]))
+					) {
 
 					m_PeerList[i].m_ex_Port = ppaExPort[j];
-					m_PeerList[i].m_ex_Addr.s_addr = paaExAddr[j].s_addr;
+					m_PeerList[i].m_ex_Addr = paaExAddr[j];
 				};
 				break;
 			};

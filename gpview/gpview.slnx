@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="gpview/gpview.vcxproj" Id="060d21f2-967a-4203-b955-3e6658c729ef" />
+</Solution>

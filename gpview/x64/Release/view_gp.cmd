@@ -1,0 +1,1 @@
+gpview.exe ..\..\..\web\data\ru\interface\MULTI_OPT.gp out_multiopt_ru --pal ..\..\..\web\data\ru\2\AGEW_1.PAL  --grd ..\..\..\web\data\ru

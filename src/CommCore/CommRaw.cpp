@@ -9,56 +9,36 @@
 BOOL CCommCore::ReSendFrame(u_short uFrameNum)
 {
 
-	sockaddr_in			sinPeer;
+	sockaddr_storage		ssPeer;
+	socklen_t				salen = PeerAddr_MakeSockaddr(
+		m_FrameList[uFrameNum].m_PeerAddr,
+		m_FrameList[uFrameNum].m_PeerPort,
+		ssPeer);
 
-	memset(&sinPeer, 0x00, sizeof(sockaddr_in));
-
-	sinPeer.sin_family = AF_INET;
-	sinPeer.sin_addr.s_addr = m_FrameList[uFrameNum].m_PeerAddr.s_addr;
-	sinPeer.sin_port = m_FrameList[uFrameNum].m_PeerPort;
+	char szPeer[64];
+	Sockaddr_LogStr(ssPeer, szPeer, sizeof(szPeer));
 
 	m_dwNxBytes += m_FrameList[uFrameNum].m_uSize;
 
-#ifdef CC_DEBUG
-	CHAR		szMsg[255];
-	sprintf(szMsg, "call ReSendFrame()");
-	DebugMessage(szMsg);
-
-	sprintf(szMsg, "     To:	%s:%u",
-		inet_ntoa(sinPeer.sin_addr),
-		ntohs(sinPeer.sin_port));
-	DebugMessage(szMsg);
-
-	sprintf(szMsg, "     Type:	%u", m_FrameList[uFrameNum].m_lpFrame->m_uType);
-	DebugMessage(szMsg);
-
-	sprintf(szMsg, "     PeerId:	%u", m_FrameList[uFrameNum].m_lpFrame->m_PeerId);
-	DebugMessage(szMsg);
-
-	sprintf(szMsg, "     Size:	%u", m_FrameList[uFrameNum].m_uSize);
-	DebugMessage(szMsg);
-#endif //CC_DEBUG
-
 	if (sendto(m_DataSocket,
-		(char *)m_FrameList[uFrameNum].m_lpFrame,
+		(char*)m_FrameList[uFrameNum].m_lpFrame,
 		m_FrameList[uFrameNum].m_uSize,
 		0x00,
-		(sockaddr *)&sinPeer,
-		sizeof(sockaddr_in)) == SOCKET_ERROR) {
-		fprintf(stderr, "[CC] ReSend FAIL type=0x%02x to=%s:%u errno=%d\n",
-			m_FrameList[uFrameNum].m_lpFrame->m_uType,
-			inet_ntoa(sinPeer.sin_addr), ntohs(sinPeer.sin_port), errno);
+		(sockaddr*)&ssPeer,
+		salen) == SOCKET_ERROR) {
+		fprintf(stderr, "[CC] ReSend FAIL type=0x%02x to=%s errno=%d\n",
+			m_FrameList[uFrameNum].m_lpFrame->m_uType, szPeer, errno);
 		return FALSE;
 	}
 
-	fprintf(stderr, "[CC] ReSend OK type=0x%02x to=%s:%u size=%u retry=%u\n",
-		m_FrameList[uFrameNum].m_lpFrame->m_uType,
-		inet_ntoa(sinPeer.sin_addr), ntohs(sinPeer.sin_port),
+	fprintf(stderr, "[CC] ReSend OK type=0x%02x to=%s size=%u retry=%u\n",
+		m_FrameList[uFrameNum].m_lpFrame->m_uType, szPeer,
 		m_FrameList[uFrameNum].m_uSize,
 		m_FrameList[uFrameNum].m_uRetrCount);
 
 	return TRUE;
 }
+
 
 // ---------------------------------------------------------------------------------------------
 
@@ -70,7 +50,7 @@ BOOL CCommCore::SendRawPacket(PEER_ADDR			PeerAddr,
 	BOOL				bSecureMessage,
 	BOOL				bWaitForCompletion)
 {
-	sockaddr_in			sinPeer;
+	sockaddr_storage	ssPeer;
 	LPCC_PK_RAW_FRAME	lpRawFrame;
 	u_short				uRawFrameSize;
 
@@ -88,11 +68,10 @@ BOOL CCommCore::SendRawPacket(PEER_ADDR			PeerAddr,
 
 	memcpy(lpRawFrame->m_bData, lpbBuffer, uSize);
 
-	memset(&sinPeer, 0x00, sizeof(sockaddr_in));
+	socklen_t salen = PeerAddr_MakeSockaddr(PeerAddr, PeerPort, ssPeer);
 
-	sinPeer.sin_family = AF_INET;
-	sinPeer.sin_addr.s_addr = PeerAddr.s_addr;
-	sinPeer.sin_port = PeerPort;
+	char szPeer[64];
+	Sockaddr_LogStr(ssPeer, szPeer, sizeof(szPeer));
 
 	m_dwTxBytes += uRawFrameSize;
 
@@ -101,9 +80,7 @@ BOOL CCommCore::SendRawPacket(PEER_ADDR			PeerAddr,
 	sprintf(szMsg, "call SendRawPacket()");
 	DebugMessage(szMsg);
 
-	sprintf(szMsg, "     To:	%s:%u",
-		inet_ntoa(sinPeer.sin_addr),
-		ntohs(sinPeer.sin_port));
+	sprintf(szMsg, "     To:	%s", szPeer);
 	DebugMessage(szMsg);
 
 	sprintf(szMsg, "     Type:	%u", lpRawFrame->m_uType);
@@ -117,21 +94,21 @@ BOOL CCommCore::SendRawPacket(PEER_ADDR			PeerAddr,
 #endif //CC_DEBUG
 
 	int sendResult = sendto(m_DataSocket,
-		(char *)lpRawFrame,
+		(char*)lpRawFrame,
 		uRawFrameSize,
 		0x00,
-		(sockaddr *)&sinPeer,
-		sizeof(sockaddr_in));
+		(sockaddr*)&ssPeer,
+		salen);
 	if (sendResult == SOCKET_ERROR)
 	{
-		fprintf(stderr, "[CC] sendto FAILED type=0x%02x to=%s:%u size=%u errno=%d\n",
-			uType, inet_ntoa(sinPeer.sin_addr), ntohs(sinPeer.sin_port), uRawFrameSize, errno);
+		fprintf(stderr, "[CC] sendto FAILED type=0x%02x to=%s size=%u errno=%d\n",
+			uType, szPeer, uRawFrameSize, errno);
 		free(lpRawFrame);
 		return FALSE;
 	}
 	if (uType == CC_PT_TRY_CONNECT || uType == CC_PT_CONNECT_OK || uType == CC_PT_CONNECT_REJECT)
-		fprintf(stderr, "[CC] sendto OK type=0x%02x to=%s:%u size=%u sent=%d\n",
-			uType, inet_ntoa(sinPeer.sin_addr), ntohs(sinPeer.sin_port), uRawFrameSize, sendResult);
+		fprintf(stderr, "[CC] sendto OK type=0x%02x to=%s size=%u sent=%d\n",
+			uType, szPeer, uRawFrameSize, sendResult);
 
 	if (!bSecureMessage) {
 		free(lpRawFrame);
@@ -162,5 +139,5 @@ BOOL CCommCore::SendRawPacket(PEER_ADDR			PeerAddr,
 
 	m_bBlockingCall = FALSE;
 
-	return ((GetTickCount() - dwSendTime) < (RETRY_COUNT*RETRY_TIME));
+	return ((GetTickCount() - dwSendTime) < (RETRY_COUNT * RETRY_TIME));
 }

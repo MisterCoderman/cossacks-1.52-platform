@@ -53,7 +53,8 @@ CCommCore::CCommCore()
 	lpEnumProc = NULL;
 	m_szUserName[0] = '\0';
 	m_szSessionName[0] = '\0';
-	m_paServAddr.s_addr = inet_addr( "0.0.0.0" );
+	memset(&m_paServAddr, 0, sizeof(m_paServAddr));
+	m_paServAddr.m_Family = AF_INET;		// "не настроен" = 0.0.0.0
 	m_paServPort = 0;
 	m_lpbUserData = NULL;
 	m_uUserDataSize = 0;
@@ -114,7 +115,10 @@ BOOL CCommCore::InitServer( LPCSTR lpcszSessionName, LPCSTR lpcszUserName )
 	m_PeerList[0].m_Id = 1;
 	m_PeerList[0].m_uLatency = 0;
 	m_PeerList[0].m_bOverNAT = FALSE;
-	m_PeerList[0].m_ex_Addr.s_addr = m_dwAddrList[0];//??
+	if (m_uAddrCount > 0)
+		m_PeerList[0].m_ex_Addr = m_dwAddrList[0];
+	else
+		memset(&m_PeerList[0].m_ex_Addr, 0, sizeof(PEER_ADDR));
 	m_PeerList[0].m_ex_Port = htons( DATA_PORT );
 	m_PeerList[0].m_lpbUserData = m_lpbUserData;
 	m_PeerList[0].m_uUserDataSize = m_uUserDataSize;
@@ -132,9 +136,9 @@ BOOL CCommCore::InitServer( LPCSTR lpcszSessionName, LPCSTR lpcszUserName )
 
 // ---------------------------------------------------------------------------------------------
 
-BOOL CCommCore::InitClient( LPCSTR lpcszServerIP, LPCSTR lpcszUserName, unsigned short port )
+BOOL CCommCore::InitClient(LPCSTR lpcszServerIP, LPCSTR lpcszUserName, unsigned short port)
 {
-	_log_message( "InitClient()" );
+	_log_message("InitClient()");
 
 	m_dwRxBytes = 0;
 	m_dwTxBytes = 0;
@@ -143,11 +147,11 @@ BOOL CCommCore::InitClient( LPCSTR lpcszServerIP, LPCSTR lpcszUserName, unsigned
 	m_piAutoInc = 1;
 	m_uPeerCount = 0;
 
-	strcpy( m_szUserName, lpcszUserName );
+	strcpy(m_szUserName, lpcszUserName);
 
 	LPCC_PK_TRY_CONNECT	lpConnectPacket;
 
-	lpConnectPacket = (LPCC_PK_TRY_CONNECT) malloc( sizeof( CC_PK_TRY_CONNECT ) + ( m_uAddrCount * sizeof( DWORD ) ) );
+	lpConnectPacket = (LPCC_PK_TRY_CONNECT)malloc(sizeof(CC_PK_TRY_CONNECT) + (m_uAddrCount * sizeof(PEER_ADDR)));
 
 	m_bServer = FALSE;
 
@@ -155,45 +159,47 @@ BOOL CCommCore::InitClient( LPCSTR lpcszServerIP, LPCSTR lpcszUserName, unsigned
 
 	lpConnectPacket->m_cProtoVersion = CC_PROTO_VERSION;
 	lpConnectPacket->m_uAddrCount = m_uAddrCount;
-	strcpy( lpConnectPacket->m_szUserName, m_szUserName );
-	memcpy( lpConnectPacket->m_szCCUID, m_szCCUID, 22 );
-	memcpy( lpConnectPacket->m_dwAddrList, m_dwAddrList, ( m_uAddrCount * sizeof( DWORD ) ) );
+	strcpy(lpConnectPacket->m_szUserName, m_szUserName);
+	memcpy(lpConnectPacket->m_szCCUID, m_szCCUID, 22);
+	memcpy(lpConnectPacket->m_dwAddrList, m_dwAddrList, (m_uAddrCount * sizeof(PEER_ADDR)));
 
-	m_paServAddr.s_addr = inet_addr( lpcszServerIP );
+	if (!PeerAddr_Parse(m_paServAddr, lpcszServerIP))
+	{
+		fprintf(stderr, "[CC] InitClient: cannot parse server address '%s'\n", lpcszServerIP);
+		free(lpConnectPacket);
+		return FALSE;
+	}
+
 	if (0 != port)
-	{
-		m_paServPort = htons( port );
-	}
+		m_paServPort = htons(port);
 	else
-	{
-		m_paServPort = htons( DATA_PORT );
-	}
+		m_paServPort = htons(DATA_PORT);
 
 	fprintf(stderr, "[CC] InitClient: connecting to %s:%u as '%s' (addrCount=%u)\n",
 		lpcszServerIP, port ? port : DATA_PORT, lpcszUserName, m_uAddrCount);
 
 	m_csState = csWait;
 
-	if (!SendRawPacket( m_paServAddr, m_paServPort,
+	if (!SendRawPacket(m_paServAddr, m_paServPort,
 		CC_PT_TRY_CONNECT,
-		(LPBYTE) lpConnectPacket,
-		sizeof( CC_PK_TRY_CONNECT ) + ( m_uAddrCount * sizeof( DWORD ) ),
+		(LPBYTE)lpConnectPacket,
+		sizeof(CC_PK_TRY_CONNECT) + (m_uAddrCount * sizeof(PEER_ADDR)),
 		TRUE,
-		FALSE ))
+		FALSE))
 	{
-		free( lpConnectPacket );
+		free(lpConnectPacket);
 		return FALSE;
 	};
 
-	free( lpConnectPacket );
+	free(lpConnectPacket);
 
 	DWORD dwTime = GetTickCount();
 	int loopCount = 0;
 
-	while (( ( GetTickCount() - dwTime ) < ( RETRY_TIME*( RETRY_COUNT + 3 ) ) ) && m_csState == csWait)
+	while (((GetTickCount() - dwTime) < (RETRY_TIME * (RETRY_COUNT + 3))) && m_csState == csWait)
 	{
 
-		ReceiveData( NULL );
+		ReceiveData(NULL);
 		QueueProcess();
 		if (lpIdleProc)
 			lpIdleProc();
@@ -203,7 +209,7 @@ BOOL CCommCore::InitClient( LPCSTR lpcszServerIP, LPCSTR lpcszUserName, unsigned
 		// yields back to it. Without emscripten_sleep, this loop can spin for the FULL
 		// RETRY_TIME*(RETRY_COUNT+3) (~7.7s) with the connect reply already sitting in the browser's
 		// network stack but never delivered, freezing the tab instead of just taking a moment.
-		emscripten_sleep( 0 );
+		emscripten_sleep(0);
 #endif
 		loopCount++;
 	};
