@@ -1646,21 +1646,31 @@ void CreateMapByName(char* Name)
 		Play = 0;
 	}
 
-	// --- ищем ближайший вариант если нужно 8 игроков ---
-	int targetPlayers = 8;
-	int bestPlay = Play;
-	int bestDiff = 999;
-	for (int p = 0; p < RD.STY[Style].NPl; p++)
+	// --- считаем, сколько наций реально выбрано ---
+	int NNeed = 0;
+	for (int i = 0; i < 8; i++)
+		if (NatUnit[i] != 0xFFFF) NNeed++;
+
+	// --- берём минимальную раскладку, в которой хватает точек на всех ---
+	if (NNeed > 1)
 	{
-		int npl = RD.STY[Style].Players[p].NPlayers;
-		int diff = abs(npl - targetPlayers);
-		if (diff < bestDiff)
+		int bestPlay = -1;
+		for (int p = 0; p < RD.STY[Style].NPl; p++)
 		{
-			bestDiff = diff;
-			bestPlay = p;
+			int np = RD.STY[Style].Players[p].NPlayers;
+			if (np >= NNeed && (bestPlay < 0 || np < RD.STY[Style].Players[bestPlay].NPlayers))
+				bestPlay = p;
 		}
+		if (bestPlay < 0)
+		{
+			// точек нигде не хватает — берём самую большую из имеющихся
+			for (int p = 0; p < RD.STY[Style].NPl; p++)
+				if (bestPlay < 0 || RD.STY[Style].Players[p].NPlayers > RD.STY[Style].Players[bestPlay].NPlayers)
+					bestPlay = p;
+		}
+		if (bestPlay >= 0) Play = bestPlay;
 	}
-	Play = bestPlay;
+
 
 	sprintf(cc1, "Terrain\\%s", RD.STY[Style].Players[Play].name);
 	CurTerrName[0] = 0;
@@ -1686,7 +1696,7 @@ void CreateMapByName(char* Name)
 	}
 
 	int players = RD.STY[Style].Players[Play].NPlayers;
-	CreateRandomTerrain(cc1, players,
+	bool terrainCreated = CreateRandomTerrain(cc1, players,
 		Mount, RD.MINES[Resmn].Ng, RD.MINES[Resmn].Ni,
 		RD.MINES[Resmn].Nc, NatUnit, ADD_PARAM);
 
@@ -1704,53 +1714,49 @@ void CreateMapByName(char* Name)
 		}
 	}
 
-	// --- добавляем 8-ю нацию, если она выбрана (NatUnit[7] задан) ---
-	if (players < 8 && NatUnit[7] != 0xFFFF)
+	// If normal terrain generation could not create the eighth player's units,
+	// use the original 18-peasant fallback near an existing ally's units.
+	if (terrainCreated && NatUnit[7] != 0xFFFF)
 	{
-		int peasantIndex = NatUnit[7];
-		if (peasantIndex != 0xFFFF)
+		bool hasEighthPlayerUnits = false;
+		int ally = -1;
+		for (int i = 0; i < MAXOBJECT; i++)
 		{
-			int baseX = 256, baseY = 256;
-			int AllyID = -1;   // ColorID / nation-slot of the ally (== NNUM space)
-			// Resolve ally by TEAM (GroupID) -> ally's ColorID. Fix: old code stored the player-array
-			// index i and compared it to nation-slot ids (GA->Nation/NNUM), which only matched when you
-			// were red (index 0).
-			byte myTeam = PINFO[7].GroupID;
-			if (myTeam != 0)
-				for (int i = 0; i < 7; i++)
-					if (PINFO[i].GroupID == myTeam) { AllyID = PINFO[i].ColorID; break; }
-			if (AllyID == -1)
-				for (int i = 0; i < 7; i++)
-					if (cc2[7 - i] != '0' && NatUnit[i] != 0xFFFF && i != MyNation) { AllyID = i; break; }
-			// Coords = centre of the ally's ACTUAL units (its real base), averaged so brown lands inside
-			// the base, not among the enemy. (Old GMAP.GTopMap scan read freed memory + all-red zones.)
-			if (AllyID != -1)
+			OneObject* unit = Group[i];
+			if (!unit || unit->Sdoxlo) continue;
+			if (unit->NNUM == 7)
 			{
-				long sx = 0, sy = 0; int nu = 0;
-				for (int i = 0; i < MAXOBJECT && nu < 40; i++)
-				{
-					OneObject* U = Group[i];
-					if (U && U->NNUM == AllyID) { sx += (U->RealX >> 4); sy += (U->RealY >> 4); nu++; }
-				}
-				if (nu > 0) { baseX = int(sx / nu); baseY = int(sy / nu); }
+				hasEighthPlayerUnits = true;
+				break;
 			}
-			if (baseX == 256 && baseY == 256)
-				for (int i = 0; i < MAXOBJECT; i++)
+			if (ally == -1 && unit->NNUM < 7 && NatUnit[unit->NNUM] != 0xFFFF &&
+				(NATIONS[7].NMask & (1 << unit->NNUM)))
+				ally = unit->NNUM;
+		}
+
+		if (!hasEighthPlayerUnits && ally != -1)
+		{
+			long sx = 0, sy = 0;
+			int count = 0;
+			for (int i = 0; i < MAXOBJECT && count < 40; i++)
+			{
+				OneObject* unit = Group[i];
+				if (unit && !unit->Sdoxlo && unit->NNUM == ally)
 				{
-					OneObject* U = Group[i];
-					if (U && U->NNUM == 6) { baseX = U->RealX >> 4; baseY = U->RealY >> 4; break; }
+					sx += unit->RealX >> 4;
+					sy += unit->RealY >> 4;
+					count++;
 				}
-			for (int i = 0; i < 18; i++)
-			{
-				int mapX = baseX + ((mrand() % 128) - 64);
-				int mapY = baseY + ((mrand() % 128) - 64);
-				int unitID = NATIONS[7].CreateNewMonsterAt((mapX) << 4, (mapY) << 4, peasantIndex, 1);
-				if (unitID != -1) { OneObject* U = Group[unitID]; if (U) U->NNUM = 7; }
 			}
-			if (AllyID != -1)
+			if (count)
 			{
-				byte cm = NATIONS[7].NMask | NATIONS[AllyID].NMask;
-				NATIONS[7].NMask = cm; NATIONS[AllyID].NMask = cm;
+				int baseX = int(sx / count), baseY = int(sy / count);
+				for (int i = 0; i < 18; i++)
+				{
+					int mapX = baseX + ((mrand() % 128) - 64);
+					int mapY = baseY + ((mrand() % 128) - 64);
+					NATIONS[7].CreateNewMonsterAt(mapX << 4, mapY << 4, NatUnit[7], 1);
+				}
 			}
 		}
 	}
@@ -3616,8 +3622,8 @@ bool CreateRandomTerrain(char* Name, int NPlay, int MountStyle,
 		int NNat = 0;
 		byte Nats[8] = { 0,1,2,3,4,5,6,7 };
 		int NPlc[8] = { 0,0,0,0,0,0,0,0 };
-		short Ntx[8];
-		short Nty[8];
+		short Ntx[8] = { 0,0,0,0,0,0,0,0 };
+		short Nty[8] = { 0,0,0,0,0,0,0,0 };
 
 		for (int s = 0; s < TERR->NPlaces; s++)
 		{
@@ -3658,11 +3664,50 @@ bool CreateRandomTerrain(char* Name, int NPlay, int MountStyle,
 			}
 		}
 
+		// --- NEW: если в террейне меньше 8 стартовых точек, а коричневые (8-я нация) выбраны,
+		// добавляем восьмую точку сами: сухопутное coarse-место, максимально удалённое от занятых.
+		// Масштаб координат и проверка воды — те же, что в InitNatDeal/SetNatDealPoint. ---
+		int nDeal = TERR->NIDS;
+		bool eight_players_need = (nDeal < 8 && Units[7] != 0xFFFF);
+		if (eight_players_need)
+		{
+			int NdX = msx >> 2;
+			int best = -1, bx = NdX / 2, by = NdX / 2;
+			for (int ty = 2; ty < NdX - 2; ty++)
+			{
+				for (int tx = 2; tx < NdX - 2; tx++)
+				{
+					int ofs = (tx << 2) + 1 + (((ty << 2) + 1) * MaxWX);
+					if (WaterDeep[ofs] > 128)continue; // вода — не годится
+					int dmin = 1 << 30;
+					for (int s = 0; s < nDeal; s++)
+					{
+						if (Ntx[s] <= 0 || Nty[s] <= 0)continue;
+						int dx = tx - Ntx[s];
+						int dy = ty - Nty[s];
+						int d = dx * dx + dy * dy;
+						if (d < dmin)dmin = d;
+					}
+					if (dmin > best)
+					{
+						best = dmin;
+						bx = tx;
+						by = ty;
+					}
+				}
+			}
+			if (best > 0)
+			{
+				Ntx[7] = bx;
+				Nty[7] = by;
+				nDeal = 8;
+			}
+		}
 		GPROG.SetCurrentStage('NTDL');
 
 		if (TERR->NPlaces)
 		{
-			CreateNatDealing(TERR->NIDS, Nats, Ntx, Nty);
+			CreateNatDealing(nDeal, Nats, Ntx, Nty);
 
 			ProcessMessages();
 		}
@@ -3731,9 +3776,15 @@ bool CreateRandomTerrain(char* Name, int NPlay, int MountStyle,
 		MaxPeaceTime = PeaceTimeLeft;
 		PeaceTimeStage = PeaceTimeLeft / 60;
 
+		// --- NEW: отдаём генератору ресурсов всех 8 игроков, если коричневые в игре.
+		// Тогда цикл разметки NatStart отметит и седьмой слот, и коричневые получат
+		// центр базы, деревья, камни, шахты и стартовых юнитов штатно.
+		int NPlSend = NPlay;
+		if (Units[7] != 0xFFFF && NPlSend < 8)NPlSend = 8;
+
 		GenerateNationalResources("Pieces\\MINA0.LST",
 			"Pieces\\TRSS.LST", "Pieces\\STNN0.LST",
-			Ng, NI, Nc, NPlay, Units, GenIndex);
+			Ng, NI, Nc, NPlSend, Units, GenIndex);
 
 		int maxx = msx << 5;
 		int HH = 24;
@@ -4409,8 +4460,8 @@ void GenerateNationalResources(char* Mines, char* Trees, char* Stones,
 				CRoundX[NCRound] = x0;
 				CRoundY[NCRound] = y0;
 				NCRound++;
-				while (Units[curN] == 0xFFFF && curN < 7)curN++;
-				if (Units[curN] != 0xFFFF)
+				while (curN < 7 && Units[curN] == 0xFFFF) curN++;
+				if (curN < 8 && Units[curN] != 0xFFFF)
 				{
 					CordonIDX[Nat] = curN;
 					if (!GenerateStartUnits(NATIONS[0].Mon[Units[curN]]->MonsterID, curN, x0, y0, GenIndex))
