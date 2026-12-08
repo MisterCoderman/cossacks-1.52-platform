@@ -24,7 +24,7 @@ on any host with Docker to run the game and the online stack together.
 
 | | Link |
 |---|---|
-| Windows | [`<<< download link >>>`](https://ia800504.us.archive.org/25/items/cossacks-back-to-war-v-1.52/Cossacks152-Windows.zip) |
+| Windows | [`<<< download link >>>`](https://ia800504.us.archive.org/25/items/cossacks-back-to-war-v-1.52/Cossacks152-Windows-x64.zip) |
 | macOS Intel| [`<<< download link >>>`](https://ia800504.us.archive.org/25/items/cossacks-back-to-war-v-1.52/Cossacks152-macOS.zip) |
 | macOS Apple Silicon| [`<<< download link >>>`](https://ia800504.us.archive.org/25/items/cossacks-back-to-war-v-1.52/Cossacks152-macOS-arm64.zip) |
 | Linux | [`<<< download link >>> `](https://ia800504.us.archive.org/25/items/cossacks-back-to-war-v-1.52/Cossacks152-Linux.tar.gz) |
@@ -256,7 +256,7 @@ Docker, чтобы игра и онлайн-стек работали вмест
 
 | | Ссылка |
 |---|---|
-| Windows | [`<<< ссылка >>>`](https://ia800504.us.archive.org/25/items/cossacks-back-to-war-v-1.52/Cossacks152-Windows.zip) |
+| Windows | [`<<< ссылка >>>`](https://ia800504.us.archive.org/25/items/cossacks-back-to-war-v-1.52/Cossacks152-Windows-x64.zip) |
 | macOS Intel| [`<<< ссылка >>>`](https://ia800504.us.archive.org/25/items/cossacks-back-to-war-v-1.52/Cossacks152-macOS.zip) |
 | macOS Apple Silicon| [`<<< ссылка >>>`](https://ia800504.us.archive.org/25/items/cossacks-back-to-war-v-1.52/Cossacks152-macOS-arm64.zip) |
 | Linux | [`<<< ссылка >>> `](https://ia800504.us.archive.org/25/items/cossacks-back-to-war-v-1.52/Cossacks152-Linux.tar.gz) |
