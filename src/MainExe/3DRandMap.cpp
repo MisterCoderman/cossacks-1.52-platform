@@ -39,6 +39,20 @@
 #include "PlayerInfo.h"
 extern PlayerInfo PINFO[8];
 
+// Active only during generation when an additional safe start was found.
+static bool ExtraStartReserved = false;
+static int ExtraStartX = 0, ExtraStartY = 0;
+static const int ExtraStartRadius = 1536;
+static bool StampNearExtraStart(int x, int y)
+{
+    if (!ExtraStartReserved) return false;
+    // Reject sample origins close to the reserved base before committing them.
+    // The texture reservation also protects the base from intersecting vertices.
+    const int margin = ExtraStartRadius + 512;
+    return x >= ExtraStartX - margin && x <= ExtraStartX + margin &&
+           y >= ExtraStartY - margin && y <= ExtraStartY + margin;
+}
+
 
 int MinLinkDist = 9;
 int StartHillHeight = 90;
@@ -1377,7 +1391,7 @@ void ClearRender();
 
 void GenerateByStyle(char* Style);
 
-bool CreateRandomTerrain(char* Name, int NPlay, int MountStyle, int Ng, int NI, int Nc, word* Units, int ADD_PARAM);
+bool CreateRandomTerrain(char* Name, int NPlay, int MountStyle, int Ng, int NI, int Nc, word* Units, int ADD_PARAM, bool* extraStartUsed);
 
 void GenerateHill(int Thick)
 {
@@ -1696,9 +1710,10 @@ void CreateMapByName(char* Name)
 	}
 
 	int players = RD.STY[Style].Players[Play].NPlayers;
-	bool terrainCreated = CreateRandomTerrain(cc1, players,
+	bool extraStartUsed = false;
+	CreateRandomTerrain(cc1, players,
 		Mount, RD.MINES[Resmn].Ng, RD.MINES[Resmn].Ni,
-		RD.MINES[Resmn].Nc, NatUnit, ADD_PARAM);
+		RD.MINES[Resmn].Nc, NatUnit, ADD_PARAM, &extraStartUsed);
 
 	if (Mount == RD.NRelief - 1)
 	{
@@ -1714,49 +1729,59 @@ void CreateMapByName(char* Name)
 		}
 	}
 
-	// If normal terrain generation could not create the eighth player's units,
-	// use the original 18-peasant fallback near an existing ally's units.
-	if (terrainCreated && NatUnit[7] != 0xFFFF)
+	// --- добавляем 8-ю нацию, если она выбрана (NatUnit[7] задан) ---
+	bool eighthPlayerStarted = false;
+	for (int i = 0; i < MAXOBJECT; i++)
 	{
-		bool hasEighthPlayerUnits = false;
-		int ally = -1;
-		for (int i = 0; i < MAXOBJECT; i++)
+		OneObject* unit = Group[i];
+		if (unit && !unit->Sdoxlo && unit->NNUM == 7) { eighthPlayerStarted = true; break; }
+	}
+	if (players < 8 && NatUnit[7] != 0xFFFF && !extraStartUsed && !eighthPlayerStarted)
+	{
+		int peasantIndex = NatUnit[7];
+		if (peasantIndex != 0xFFFF)
 		{
-			OneObject* unit = Group[i];
-			if (!unit || unit->Sdoxlo) continue;
-			if (unit->NNUM == 7)
+			int baseX = 256, baseY = 256;
+			int AllyID = -1;   // ColorID / nation-slot of the ally (== NNUM space)
+			// Resolve ally by TEAM (GroupID) -> ally's ColorID. Fix: old code stored the player-array
+			// index i and compared it to nation-slot ids (GA->Nation/NNUM), which only matched when you
+			// were red (index 0).
+			byte myTeam = PINFO[7].GroupID;
+			if (myTeam != 0)
+				for (int i = 0; i < 7; i++)
+					if (PINFO[i].GroupID == myTeam) { AllyID = PINFO[i].ColorID; break; }
+			if (AllyID == -1)
+				for (int i = 0; i < 7; i++)
+					if (cc2[7 - i] != '0' && NatUnit[i] != 0xFFFF && i != MyNation) { AllyID = i; break; }
+			// Coords = centre of the ally's ACTUAL units (its real base), averaged so brown lands inside
+			// the base, not among the enemy. (Old GMAP.GTopMap scan read freed memory + all-red zones.)
+			if (AllyID != -1)
 			{
-				hasEighthPlayerUnits = true;
-				break;
-			}
-			if (ally == -1 && unit->NNUM < 7 && NatUnit[unit->NNUM] != 0xFFFF &&
-				(NATIONS[7].NMask & (1 << unit->NNUM)))
-				ally = unit->NNUM;
-		}
-
-		if (!hasEighthPlayerUnits && ally != -1)
-		{
-			long sx = 0, sy = 0;
-			int count = 0;
-			for (int i = 0; i < MAXOBJECT && count < 40; i++)
-			{
-				OneObject* unit = Group[i];
-				if (unit && !unit->Sdoxlo && unit->NNUM == ally)
+				long sx = 0, sy = 0; int nu = 0;
+				for (int i = 0; i < MAXOBJECT && nu < 40; i++)
 				{
-					sx += unit->RealX >> 4;
-					sy += unit->RealY >> 4;
-					count++;
+					OneObject* U = Group[i];
+					if (U && U->NNUM == AllyID) { sx += (U->RealX >> 4); sy += (U->RealY >> 4); nu++; }
 				}
+				if (nu > 0) { baseX = int(sx / nu); baseY = int(sy / nu); }
 			}
-			if (count)
-			{
-				int baseX = int(sx / count), baseY = int(sy / count);
-				for (int i = 0; i < 18; i++)
+			if (baseX == 256 && baseY == 256)
+				for (int i = 0; i < MAXOBJECT; i++)
 				{
-					int mapX = baseX + ((mrand() % 128) - 64);
-					int mapY = baseY + ((mrand() % 128) - 64);
-					NATIONS[7].CreateNewMonsterAt(mapX << 4, mapY << 4, NatUnit[7], 1);
+					OneObject* U = Group[i];
+					if (U && U->NNUM == 6) { baseX = U->RealX >> 4; baseY = U->RealY >> 4; break; }
 				}
+			for (int i = 0; i < 18; i++)
+			{
+				int mapX = baseX + ((mrand() % 128) - 64);
+				int mapY = baseY + ((mrand() % 128) - 64);
+				int unitID = NATIONS[7].CreateNewMonsterAt((mapX) << 4, (mapY) << 4, peasantIndex, 1);
+				if (unitID != -1) { OneObject* U = Group[unitID]; if (U) U->NNUM = 7; }
+			}
+			if (AllyID != -1)
+			{
+				byte cm = NATIONS[7].NMask | NATIONS[AllyID].NMask;
+				NATIONS[7].NMask = cm; NATIONS[AllyID].NMask = cm;
 			}
 		}
 	}
@@ -2982,7 +3007,7 @@ void SetRandomPiece(char* Name)
 				else Good = false;
 				j += 2;
 			};
-			if (Good)
+			if (Good && !StampNearExtraStart(x << 5, y << 5))
 			{
 				RM_Load(Name, x << 5, y << 5);
 				NAttm = 10000;
@@ -3033,7 +3058,7 @@ void SetPieceInPoints(char* Name, int* xi, int* yi, int N, byte* Used, int NATT)
 					else Good = false;
 					j += 2;
 				};
-				if (Good)
+				if (Good && !StampNearExtraStart(x << 5, y << 5))
 				{
 					RM_Load(Name, x << 5, y << 5);
 					NAttm = 10000;
@@ -3408,10 +3433,94 @@ byte ShipyardState = 0;
 byte MarketState = 0;
 
 int DecodeOptionsFromNumber(const int number, int* result);
+extern byte NatPres[8];
+
+// Find an additional start without consuming mrand().  The reserved square
+// includes START layouts plus a conservative margin around the new base.
+static bool FindExtraStart(short* nx, short* ny, byte* terrain, int* outX, int* outY)
+{
+	const int width = msx + 1, height = msy + 1;
+	const int pad = ExtraStartRadius >> 5;
+	if (!terrain || !WaterDeep || width <= 2 * pad || height <= 2 * pad ||
+		width > MaxWX || height > MaxWY) return false;
+	const size_t stride = size_t(width) + 1;
+	const size_t count = stride * (size_t(height) + 1);
+	int* occupied = (int*)calloc(count, sizeof(int));
+	if (!occupied) return false;
+	// Water and already marked terrain are rejected over the entire square.
+	for (int y = 0; y < height; y++)
+		for (int x = 0; x < width; x++)
+			occupied[(size_t(y) + 1) * stride + x + 1] = WaterDeep[x + y * MaxWX] > 120;
+	for (int v = 0; v < MaxPointIndex; v++)
+	{
+		int x = GetTriX(v) >> 5, y = GetTriY(v) >> 5;
+		if (x >= 0 && y >= 0 && x < width && y < height && TexMap[v])
+			occupied[(size_t(y) + 1) * stride + x + 1] = 1;
+	}
+	for (int y = 1; y <= height; y++)
+		for (int x = 1; x <= width; x++)
+			occupied[size_t(y) * stride + x] += occupied[size_t(y - 1) * stride + x] +
+				occupied[size_t(y) * stride + x - 1] - occupied[size_t(y - 1) * stride + x - 1];
+	int bestDistance = -1, bestX = 0, bestY = 0;
+	for (int cy = 1; cy < (msy >> 2); cy++)
+	{
+		for (int cx = 1; cx < (msx >> 2); cx++)
+		{
+			int x = cx << 2, y = cy << 2;
+			int left = x - pad, right = x + pad, top = y - pad, bottom = y + pad;
+			if (left < 1 || top < 1 || right >= width - 1 || bottom >= height - 1) continue;
+			int bad = occupied[size_t(bottom + 1) * stride + right + 1] -
+				occupied[size_t(top) * stride + right + 1] -
+				occupied[size_t(bottom + 1) * stride + left] + occupied[size_t(top) * stride + left];
+			if (bad) continue;
+			int nearest = 0x7fffffff;
+			for (int i = 0; i < 7; i++)
+			{
+				int dx = cx - nx[i], dy = cy - ny[i];
+				int dist = dx * dx + dy * dy;
+				if (dist < nearest) nearest = dist;
+			}
+			// Keep this area well away from the other players' initial bases.
+			if (nearest < 24 * 24 || nearest <= bestDistance) continue;
+			int minH = 0x7fffffff, maxH = -0x7fffffff;
+			for (int py = top; py <= bottom && (minH > maxH || maxH - minH <= 80); py += 2)
+			{
+				for (int px = left; px <= right; px += 2)
+				{
+					int wx = px << 5, wy = py << 5;
+					int val = SqInt(terrain, wx, wy) - 2048;
+					int z = GetHeight(wx, wy);
+					if (val > 32) z += ((val * val) >> 14) * 24 / 100;
+					if (z < minH) minH = z;
+					if (z > maxH) maxH = z;
+				}
+			}
+			if (maxH - minH > 80) continue;
+			bestDistance = nearest; bestX = cx; bestY = cy;
+		}
+	}
+	free(occupied);
+	if (bestDistance < 0) return false;
+	*outX = bestX; *outY = bestY;
+	return true;
+}
+
+static void ReserveExtraStart()
+{
+	for (int v = 0; v < MaxPointIndex; v++)
+	{
+		int x = GetTriX(v), y = GetTriY(v);
+		if (x >= ExtraStartX - ExtraStartRadius && x <= ExtraStartX + ExtraStartRadius &&
+			y >= ExtraStartY - ExtraStartRadius && y <= ExtraStartY + ExtraStartRadius && !TexMap[v])
+			TexMap[v] = 255;
+	}
+}
 
 bool CreateRandomTerrain(char* Name, int NPlay, int MountStyle,
-	int Ng, int NI, int Nc, word* Units, int options)
+	int Ng, int NI, int Nc, word* Units, int options, bool* extraStartUsed)
 {
+	*extraStartUsed = false;
+	ExtraStartReserved = false;
 	LastAddSpr = 0;
 
 	LockBars.Clear();
@@ -3664,51 +3773,45 @@ bool CreateRandomTerrain(char* Name, int NPlay, int MountStyle,
 			}
 		}
 
-		// --- NEW: если в террейне меньше 8 стартовых точек, а коричневые (8-я нация) выбраны,
-		// добавляем восьмую точку сами: сухопутное coarse-место, максимально удалённое от занятых.
-		// Масштаб координат и проверка воды — те же, что в InitNatDeal/SetNatDealPoint. ---
-		int nDeal = TERR->NIDS;
-		bool eight_players_need = (nDeal < 8 && Units[7] != 0xFFFF);
-		if (eight_players_need)
+		int dealCount = TERR->NIDS;
+		bool eightActive = true;
+		for (int i = 0; i < 8; i++) if (Units[i] == 0xFFFF) eightActive = false;
+		bool sevenValid = TERR->NIDS == 7 && TERR->NPlaces > 0;
+		int limitX = msx >> 2, limitY = msy >> 2;
+		for (int i = 0; i < 7 && sevenValid; i++)
 		{
-			int NdX = msx >> 2;
-			int best = -1, bx = NdX / 2, by = NdX / 2;
-			for (int ty = 2; ty < NdX - 2; ty++)
-			{
-				for (int tx = 2; tx < NdX - 2; tx++)
-				{
-					int ofs = (tx << 2) + 1 + (((ty << 2) + 1) * MaxWX);
-					if (WaterDeep[ofs] > 128)continue; // вода — не годится
-					int dmin = 1 << 30;
-					for (int s = 0; s < nDeal; s++)
-					{
-						if (Ntx[s] <= 0 || Nty[s] <= 0)continue;
-						int dx = tx - Ntx[s];
-						int dy = ty - Nty[s];
-						int d = dx * dx + dy * dy;
-						if (d < dmin)dmin = d;
-					}
-					if (dmin > best)
-					{
-						best = dmin;
-						bx = tx;
-						by = ty;
-					}
-				}
-			}
-			if (best > 0)
-			{
-				Ntx[7] = bx;
-				Nty[7] = by;
-				nDeal = 8;
-			}
+			int x = Ntx[i], y = Nty[i];
+			if (x <= 0 || y <= 0 || x >= limitX || y >= limitY ||
+				WaterDeep[(x << 2) + 1 + (((y << 2) + 1) * MaxWX)] > 128) sevenValid = false;
+			for (int j = 0; j < i; j++)
+				if (Ntx[j] == x && Nty[j] == y) sevenValid = false;
+		}
+		int extraX = 0, extraY = 0;
+		if (NPlay == 7 && eightActive && sevenValid &&
+			FindExtraStart(Ntx, Nty, REND, &extraX, &extraY))
+		{
+			Ntx[7] = short(extraX); Nty[7] = short(extraY);
+			dealCount = 8;
+			ExtraStartX = extraX << 7; ExtraStartY = extraY << 7;
+			ExtraStartReserved = true;
 		}
 		GPROG.SetCurrentStage('NTDL');
 
 		if (TERR->NPlaces)
 		{
-			CreateNatDealing(nDeal, Nats, Ntx, Nty);
-
+			CreateNatDealing(dealCount, Nats, Ntx, Nty);
+			if (ExtraStartReserved)
+			{
+				bool allZones = true;
+				for (int i = 0; i < 8; i++) if (!NatPres[i]) allZones = false;
+				if (!allZones)
+				{
+					delete[] NatDeals; NatDeals = nullptr;
+					ExtraStartReserved = false;
+					CreateNatDealing(TERR->NIDS, Nats, Ntx, Nty);
+				}
+				else { ReserveExtraStart(); *extraStartUsed = true; }
+			}
 			ProcessMessages();
 		}
 
@@ -3776,15 +3879,13 @@ bool CreateRandomTerrain(char* Name, int NPlay, int MountStyle,
 		MaxPeaceTime = PeaceTimeLeft;
 		PeaceTimeStage = PeaceTimeLeft / 60;
 
-		// --- NEW: отдаём генератору ресурсов всех 8 игроков, если коричневые в игре.
-		// Тогда цикл разметки NatStart отметит и седьмой слот, и коричневые получат
-		// центр базы, деревья, камни, шахты и стартовых юнитов штатно.
-		int NPlSend = NPlay;
-		if (Units[7] != 0xFFFF && NPlSend < 8)NPlSend = 8;
-
+		word eighthUnit = Units[7];
+		if (NPlay < 8 && eightActive && !*extraStartUsed) Units[7] = 0xFFFF;
 		GenerateNationalResources("Pieces\\MINA0.LST",
 			"Pieces\\TRSS.LST", "Pieces\\STNN0.LST",
-			Ng, NI, Nc, NPlSend, Units, GenIndex);
+			Ng, NI, Nc, *extraStartUsed ? 8 : NPlay, Units, GenIndex);
+		Units[7] = eighthUnit;
+		ExtraStartReserved = false;
 
 		int maxx = msx << 5;
 		int HH = 24;
@@ -4174,7 +4275,7 @@ bool ConditionalSetRandomPiece(char* Name, byte StartType, byte EndType, int NAt
 					}
 					else Good = false;
 				};
-				if (Good)
+				if (Good && !StampNearExtraStart(x << 5, y << 5))
 				{
 					RM_Load(Name, x << 5, y << 5);
 					NAttm = 10000;
@@ -4425,6 +4526,10 @@ void GenerateNationalResources(char* Mines, char* Trees, char* Stones,
 		};
 		nattm++;
 	};
+	// All eight zones were validated before this branch; ensure zone 7 is
+	// included even if the legacy random selection exhausted its attempt limit.
+	if (ExtraStartReserved)
+		for (int i = 0; i < 8; i++) NatStart[i] = 2;
 	int curN = 0;
 	ProcessMessages();
 	GPROG.SetCurrentStage('STRS');
@@ -4460,7 +4565,7 @@ void GenerateNationalResources(char* Mines, char* Trees, char* Stones,
 				CRoundX[NCRound] = x0;
 				CRoundY[NCRound] = y0;
 				NCRound++;
-				while (curN < 7 && Units[curN] == 0xFFFF) curN++;
+				while (curN < 7 && Units[curN] == 0xFFFF)curN++;
 				if (curN < 8 && Units[curN] != 0xFFFF)
 				{
 					CordonIDX[Nat] = curN;
@@ -6327,6 +6432,10 @@ void LinkSys::SetLockInMap(int x0, int y0, int SmID, int Root)
 bool LinkSys::CheckLockInMap(int x0, int y0, int SmID, int Root)
 {
 	SampleRoot* SR = LINKS.SSET[SmID].ROOT + Root;
+	// Reject before AddStamp so the normal link search can try another piece.
+	int stampX = (x0 - SR->x) * 256 + LINKS.SSET[SmID].dx;
+	int stampY = (y0 - SR->y) * 256 + LINKS.SSET[SmID].dy;
+	if (StampNearExtraStart(stampX, stampY)) return false;
 	x0 -= SR->x;
 	y0 -= SR->y;
 	int N = LINKS.SSET[SmID].Npt;

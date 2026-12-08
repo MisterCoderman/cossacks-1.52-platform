@@ -433,9 +433,8 @@ void _wd_activate(bool on) {
 }
 
 //Game version. Must match with other clients
-// Command 69 now carries a separate cadence value above 1. Advertise a new
-// network revision so older 1.52 clients do not interpret it as unit speed.
-__declspec( dllexport ) word dwVersion = 152 | (1 << 8);
+// Keep the original version identifier; synchronized speed requires updated clients.
+__declspec( dllexport ) word dwVersion = 152;
 __declspec( dllexport ) char LobbyVersion[32] = "1.52";
 __declspec( dllexport ) char BuildVersion[32] = "V 1.52";
 
