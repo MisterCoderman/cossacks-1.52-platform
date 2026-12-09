@@ -1,0 +1,6 @@
+/build/obj/
+/build/logs/
+/build/x86obj/*.o
+/src/out/
+*.o
+*.obj

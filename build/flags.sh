@@ -2,6 +2,9 @@
 # Ildar's engine takes the non-MSVC / non-_WIN32 path (Emscripten = clang, no _MSC_VER, no _WIN32),
 # i.e. his portable C asm translations + SdlEventBridge + MPlayerStub + platform/ shims.
 MAIN="$COS_SRC/MainExe"
+SOURCE_PREFIX="$COS_ROOT"
+if command -v cygpath >/dev/null 2>&1; then SOURCE_PREFIX=$(cygpath -m "$COS_ROOT"); fi
+PATH_MAP="-ffile-prefix-map=$SOURCE_PREFIX=."
 
 INCLUDES="-I$COS_SRC/platform \
 -idirafter $MAIN \
@@ -25,5 +28,5 @@ WARN="-ferror-limit=0 \
 -Wno-invalid-source-encoding -Wno-int-to-pointer-cast -Wno-pointer-to-int-cast"
 
 # -fms-extensions: accept MSVC anon struct/union & member qualification (verified: no _WIN32/_MSC_VER on wasm)
-CXXFLAGS="-std=gnu++14 -fms-extensions -fno-strict-aliasing $DEFINES $WARN $INCLUDES $EMPORTS"
-CCFLAGS="-std=gnu11 -fms-extensions -fno-strict-aliasing $DEFINES $WARN $INCLUDES $EMPORTS"
+CXXFLAGS="-std=gnu++14 -fms-extensions -fno-strict-aliasing $PATH_MAP $DEFINES $WARN $INCLUDES $EMPORTS"
+CCFLAGS="-std=gnu11 -fms-extensions -fno-strict-aliasing $PATH_MAP $DEFINES $WARN $INCLUDES $EMPORTS"

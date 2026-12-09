@@ -30,15 +30,16 @@
 extern int RealLx, RealLy;   // current logical game resolution (menu: 1024x768)
 
 // ---- ring buffer of ready Win32 messages -------------------------------------------------------
-struct WMsg { UINT message; WPARAM wParam; LPARAM lParam; };
+struct WMsg { UINT message; WPARAM wParam; LPARAM lParam; unsigned short text; };
 #define WI_QLEN 256
 static WMsg  wi_q[WI_QLEN];
 static int   wi_head = 0, wi_tail = 0;          // single-threaded (callbacks run between ASYNCIFY slices)
 
-static void wi_push(UINT m, WPARAM w, LPARAM l) {
+static void wi_push(UINT m, WPARAM w, LPARAM l, unsigned short text = 0) {
     int next = (wi_head + 1) % WI_QLEN;
     if (next == wi_tail) return;                 // full -> drop oldest-style (drop new, engine replays fine)
     wi_q[wi_head].message = m; wi_q[wi_head].wParam = w; wi_q[wi_head].lParam = l;
+    wi_q[wi_head].text = text;
     wi_head = next;
 }
 
@@ -168,6 +169,98 @@ static bool wi_on_focus(int eventType, const EmscriptenFocusEvent*, void*) {
     return false;
 }
 
+
+// Touch input uses the same logical coordinates and message queue as the mouse.
+static int wi_touch_id = -1;
+static double wi_touch_x = 0, wi_touch_y = 0, wi_touch_started = 0;
+static bool wi_touch_dragging = false, wi_touch_finished = false, wi_touch_right = false;
+
+static void wi_touch_button(bool right, bool down) {
+    int flag = right ? MK_RBUTTON : MK_LBUTTON;
+    if (down) wi_buttons |= flag; else wi_buttons &= ~flag;
+    UINT message = right ? (down ? WM_RBUTTONDOWN : WM_RBUTTONUP)
+                         : (down ? WM_LBUTTONDOWN : WM_LBUTTONUP);
+    wi_push(message, down ? (WPARAM)flag : 0, MAKELPARAM((int)wi_vx, (int)wi_vy));
+}
+
+static void wi_touch_click(bool right) {
+    wi_touch_button(right, true);
+    wi_touch_button(right, false);
+}
+
+static bool wi_on_touch(int type, const EmscriptenTouchEvent* event, void*) {
+    for (int i = 0; i < event->numTouches; ++i) {
+        const EmscriptenTouchPoint& touch = event->touches[i];
+        if (!touch.isChanged) continue;
+        if (type == EMSCRIPTEN_EVENT_TOUCHSTART && wi_touch_id == -1) {
+            wi_touch_id = touch.identifier;
+            wi_touch_x = touch.targetX;
+            wi_touch_y = touch.targetY;
+            wi_touch_started = emscripten_get_now();
+            wi_touch_dragging = wi_touch_finished = false;
+            wi_touch_right = EM_ASM_INT({ return window.__cosRHold ? 1 : 0; }) != 0;
+            wi_abs(wi_touch_x, wi_touch_y);
+            wi_motion();
+        } else if (touch.identifier == wi_touch_id) {
+            if (type == EMSCRIPTEN_EVENT_TOUCHMOVE && !wi_touch_finished) {
+                double dx = touch.targetX - wi_touch_x, dy = touch.targetY - wi_touch_y;
+                if (!wi_touch_dragging && dx * dx + dy * dy > 144) {
+                    wi_abs(wi_touch_x, wi_touch_y);
+                    wi_motion();
+                    wi_touch_button(wi_touch_right, true);
+                    wi_touch_dragging = true;
+                }
+                if (wi_touch_dragging) {
+                    wi_abs(touch.targetX, touch.targetY);
+                    wi_motion();
+                }
+            } else if (type == EMSCRIPTEN_EVENT_TOUCHEND || type == EMSCRIPTEN_EVENT_TOUCHCANCEL) {
+                if (wi_touch_dragging) {
+                    wi_abs(touch.targetX, touch.targetY);
+                    wi_motion();
+                    wi_touch_button(wi_touch_right, false);
+                } else if (!wi_touch_finished && type == EMSCRIPTEN_EVENT_TOUCHEND) {
+                    wi_abs(touch.targetX, touch.targetY);
+                    wi_motion();
+                    wi_touch_click(wi_touch_right);
+                }
+                wi_touch_id = -1;
+            }
+        }
+    }
+    return true;
+}
+
+static void wi_touch_poll(void) {
+    if (wi_touch_id != -1 && !wi_touch_dragging && !wi_touch_finished &&
+        emscripten_get_now() - wi_touch_started >= 550) {
+        wi_abs(wi_touch_x, wi_touch_y);
+        wi_motion();
+        wi_touch_click(true);
+        wi_touch_finished = true;
+    }
+    int key = EM_ASM_INT({ return window.__cosKeyQ && window.__cosKeyQ.length ? window.__cosKeyQ.shift() : -1; });
+    if (key >= 0) {
+        int vk = key & 0xff;
+        int down = (key & 0x10000) != 0;
+        cos_bridge_key_state(vk, down);
+        wi_push(down ? 0x0100 : 0x0101, (WPARAM)vk, 0);
+    }
+    // Keep each character attached to its own keydown until that message is dispatched.
+    int free_slots = (wi_tail - wi_head + WI_QLEN - 1) % WI_QLEN;
+    if (free_slots >= 2) {
+        int character = EM_ASM_INT({ return window.__cosTextQ && window.__cosTextQ.length ? window.__cosTextQ.shift() : -1; });
+        if (character > 0 && character <= 0xffff) {
+            int vk = 0xe7; // VK_PACKET for characters without an ASCII virtual key.
+            if (character >= 'a' && character <= 'z') vk = character - 'a' + 'A';
+            else if ((character >= 'A' && character <= 'Z') ||
+                     (character >= '0' && character <= '9') || character == ' ') vk = character;
+            wi_push(0x0100 /*WM_KEYDOWN*/, (WPARAM)vk, 0, (unsigned short)character);
+            wi_push(0x0101 /*WM_KEYUP*/, (WPARAM)vk, 0);
+        }
+    }
+}
+
 static bool wi_on_lockchange(int, const EmscriptenPointerlockChangeEvent* e, void*) {
     wi_locked = e->isActive ? 1 : 0;
     return false;
@@ -187,6 +280,10 @@ extern "C" void cos_webinput_attach(void) {
     static int attached = 0;
     if (attached) return;
     attached = 1;
+    emscripten_set_touchstart_callback("#canvas", nullptr, false, wi_on_touch);
+    emscripten_set_touchmove_callback("#canvas", nullptr, false, wi_on_touch);
+    emscripten_set_touchend_callback("#canvas", nullptr, false, wi_on_touch);
+    emscripten_set_touchcancel_callback("#canvas", nullptr, false, wi_on_touch);
     emscripten_set_mousemove_callback("#canvas", nullptr, false, wi_on_move);
     emscripten_set_mousedown_callback("#canvas", nullptr, false, wi_on_down);
     emscripten_set_mouseup_callback(EMSCRIPTEN_EVENT_TARGET_DOCUMENT, nullptr, false, wi_on_up);
@@ -228,7 +325,9 @@ extern "C" void cos_webinput_state(int ingame, int fullscreen) {
 }
 // Drain one converted Win32 message; returns 1 if msg filled.
 extern "C" int cos_webinput_poll(UINT* message, WPARAM* wParam, LPARAM* lParam) {
+    wi_touch_poll();
     if (wi_tail == wi_head) return 0;
+    if (wi_q[wi_tail].text) cos_bridge_text_push(wi_q[wi_tail].text);
     *message = wi_q[wi_tail].message; *wParam = wi_q[wi_tail].wParam; *lParam = wi_q[wi_tail].lParam;
     wi_tail = (wi_tail + 1) % WI_QLEN;
     return 1;

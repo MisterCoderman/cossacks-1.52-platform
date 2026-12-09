@@ -18,6 +18,15 @@
   body.ingame canvas#canvas{
     aspect-ratio:auto; width:100%; height:100%; max-width:none; max-height:none;
   }
+  canvas#canvas{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  #touchbar{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));
+    z-index:6;display:none;flex-direction:column;gap:10px}
+  body.ingame.touch-enabled #touchbar{display:flex}
+  #touchbar button{width:46px;height:46px;border:1px solid rgba(240,217,155,.35);border-radius:10px;padding:0;
+    background:rgba(20,17,12,.7);color:#f0d99b;font:600 13px/1 sans-serif;touch-action:manipulation}
+  #touchbar button[aria-pressed=true]{background:#b54c24;color:#fff}
+  #touchkbd{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;
+    font-size:16px;pointer-events:none}
   #loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     color:#e8dcc0;font-family:Georgia,serif;gap:14px;background:#14110c;z-index:5}
   #loading .t{font-size:1.4rem;color:#f0d99b;letter-spacing:.04em}
@@ -33,13 +42,117 @@
 </style>
 </head>
 <body>
-  <div id="wrap"><canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas></div>
+  <div id="wrap"><canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+    <div id="touchbar" role="group"></div>
+    <input id="touchkbd" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1">
+  </div>
   <button id="fsbtn" title="Полный экран (F11)">⛶</button>
   <div id="loading"><div class="t">Cossacks: Back to War <span style="opacity:.65">v1.52</span></div>
     <div class="b"><i id="bar"></i></div><div class="s" id="stat">Загрузка…</div></div>
 
   <script>
     var canvas = document.getElementById('canvas');
+    (function(){
+      var touch = navigator.maxTouchPoints > 0;
+      try { touch = touch || matchMedia('(pointer:coarse)').matches; } catch (e) {}
+      if (!touch) return;
+
+      document.body.classList.add('touch-enabled');
+      var ru = /[?&]lang=ru(?:&|$)/i.test(location.search);
+      var bar = document.getElementById('touchbar');
+      var keyboard = document.getElementById('touchkbd');
+      var keyQueue = window.__cosKeyQ = window.__cosKeyQ || [];
+      var textQueue = window.__cosTextQ = window.__cosTextQ || [];
+      var held = {};
+      var timers = {};
+      bar.setAttribute('aria-label', ru ? 'Сенсорное управление' : 'Touch controls');
+      keyboard.setAttribute('aria-label', ru ? 'Ввод текста в игре' : 'Game text input');
+
+      function release(vk){
+        if (timers[vk]) clearTimeout(timers[vk]);
+        delete timers[vk];
+        if (held[vk]) { keyQueue.push(vk); delete held[vk]; }
+      }
+      function press(vk){
+        release(vk);
+        held[vk] = true;
+        keyQueue.push(vk | 0x10000);
+        timers[vk] = setTimeout(function(){ release(vk); }, 70);
+      }
+      function releaseAll(){
+        Object.keys(held).forEach(function(vk){ release(Number(vk)); });
+      }
+      function button(label, description, action){
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = label;
+        b.title = description; b.setAttribute('aria-label', description);
+        b.addEventListener('pointerdown', function(e){ e.preventDefault(); });
+        b.addEventListener('click', function(e){ e.preventDefault(); action(b); });
+        bar.appendChild(b);
+        return b;
+      }
+      var right = button(ru ? 'ПКМ' : 'RMB', ru ? 'Переключить правую кнопку мыши' : 'Toggle right mouse button', function(b){
+        var enabled = b.getAttribute('aria-pressed') !== 'true';
+        window.__cosRHold = enabled ? 1 : 0;
+        window.__cosRMode = 0;
+        b.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+      });
+      right.setAttribute('aria-pressed', 'false');
+      button('Esc', ru ? 'Меню игры' : 'Game menu', function(){ press(27); });
+      button('⌨', ru ? 'Клавиатура для чата и горячих клавиш' : 'Keyboard for chat and hotkeys', function(){
+        if (document.activeElement === keyboard) keyboard.blur(); else keyboard.focus();
+      });
+      keyboard.addEventListener('keydown', function(e){
+        e.stopPropagation();
+        if (e.key === 'Backspace' || e.key === 'Enter' || e.key === 'Escape') {
+          e.preventDefault(); press(e.key === 'Backspace' ? 8 : e.key === 'Enter' ? 13 : 27);
+        } else if (e.key.length !== 1 && e.keyCode > 0 && e.keyCode < 229 && !e.repeat) {
+          held[e.keyCode] = true;
+          keyQueue.push(e.keyCode | 0x10000);
+        }
+      });
+      keyboard.addEventListener('keyup', function(e){ e.stopPropagation(); release(e.keyCode); });
+      keyboard.addEventListener('beforeinput', function(e){
+        if (e.inputType === 'deleteContentBackward') { e.preventDefault(); press(8); }
+        else if (e.inputType === 'insertLineBreak') { e.preventDefault(); press(13); }
+      });
+      var composing = false, committedDuringComposition = null;
+      var pendingComposition = null, compositionTimer = null;
+      function queueText(text){
+        for (var i = 0; i < text.length; i++) textQueue.push(text.charCodeAt(i));
+        keyboard.value = '';
+      }
+      keyboard.addEventListener('compositionstart', function(){
+        composing = true;
+        committedDuringComposition = null;
+      });
+      keyboard.addEventListener('compositionend', function(e){
+        composing = false;
+        var text = e.data || keyboard.value;
+        if (!text || text === committedDuringComposition) {
+          committedDuringComposition = null;
+          return;
+        }
+        pendingComposition = text;
+        compositionTimer = setTimeout(function(){
+          if (pendingComposition !== null) queueText(pendingComposition);
+          pendingComposition = null;
+        }, 0);
+      });
+      keyboard.addEventListener('input', function(e){
+        if (e.isComposing) return;
+        var text = e.data || keyboard.value;
+        if (pendingComposition !== null) {
+          clearTimeout(compositionTimer);
+          pendingComposition = null;
+        }
+        if (composing) committedDuringComposition = text;
+        queueText(text);
+      });
+      keyboard.addEventListener('blur', releaseAll);
+      window.addEventListener('blur', releaseAll);
+      document.addEventListener('visibilitychange', function(){ if (document.hidden) releaseAll(); });
+    })();
     // Fullscreen ONLY on explicit user action (button or F11). Never programmatic/auto.
     function goFullscreen(){ var el=document.getElementById('wrap');
       (el.requestFullscreen||el.webkitRequestFullscreen||function(){}).call(el); }
