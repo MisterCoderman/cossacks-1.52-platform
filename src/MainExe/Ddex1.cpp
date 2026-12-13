@@ -4013,11 +4013,14 @@ int PASCAL WinMain(
 			ex_other_RealLy = ex_window_y;
 		}
 	}
-	// Speed is a per-game choice. Older mode2.dat files may have saved fast mode;
-	// do not let that silently make every new session start fast.
-	exFMode = 0;
-	SpeedSh = 0;
-	FrmDec = 1;
+	// Game mode (slow/fast) is a user preference: keep the value read from mode2.dat
+	// (written by SaveModeDatNow on Options -> Apply) instead of forcing slow mode on every
+	// start. Only clamp a damaged/missing value to the valid 0 (slow) / 1 (fast) range.
+	// Multiplayer is unaffected: the lobby's speed_mode overrides these for all peers.
+	if (exFMode != 1)
+		exFMode = 0;
+	SpeedSh = exFMode;
+	FrmDec = exFMode + 1;
 	// Apply the music volume UNCONDITIONALLY (saved MidiSound, or the audible-100 default set
 	// above when there's no mode2.dat yet) — this must be the ONLY place that sets the initial
 	// music gain, so the Options slider (which reads this same value back) and the actual audio

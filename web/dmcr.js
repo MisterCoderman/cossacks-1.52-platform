@@ -64,7 +64,7 @@
 var Module = typeof Module !== 'undefined' ? Module : {};
 
 // Determine the runtime environment we are in. You can customize this by
-// setting the ENVIRONMENT setting at compile time (see settings.js).
+// setting the ENVIRONMENT setting at compile time.
 
 // Attempt to auto-detect the environment
 var ENVIRONMENT_IS_WEB = !!globalThis.window;
@@ -95,7 +95,7 @@ var ENVIRONMENT_IS_SHELL = !ENVIRONMENT_IS_WEB && !ENVIRONMENT_IS_NODE && !ENVIR
         // web worker
         PACKAGE_PATH = encodeURIComponent(location.pathname.substring(0, location.pathname.lastIndexOf('/')) + '/');
       }
-      var PACKAGE_NAME = 'dmcr.data';
+      var PACKAGE_NAME = '/root/cossacks-link/build/.dmcr-DjCMoT/dmcr.data';
       var REMOTE_PACKAGE_BASE = 'dmcr.data';
       var REMOTE_PACKAGE_NAME = Module['locateFile'] ? Module['locateFile'](REMOTE_PACKAGE_BASE, '') : REMOTE_PACKAGE_BASE;
       var REMOTE_PACKAGE_SIZE = metadata['remote_package_size'];
@@ -178,9 +178,9 @@ Module['FS_createPath']("/", "ai", true, true);
             // canOwn this data in the filesystem, it is a slice into the heap that will never change
         Module['FS_createDataFile'](name, null, data, true, true, true);
           }
-          Module['removeRunDependency']('datafile_dmcr.data');
+          Module['removeRunDependency']('datafile_/root/cossacks-link/build/.dmcr-DjCMoT/dmcr.data');
       }
-      Module['addRunDependency']('datafile_dmcr.data');
+      Module['addRunDependency']('datafile_/root/cossacks-link/build/.dmcr-DjCMoT/dmcr.data');
 
       if (!Module['preloadResults']) Module['preloadResults'] = {};
 
@@ -5317,9 +5317,7 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
           } else {
             // create the actual websocket object and connect
             try {
-              // The default value is 'ws://' the replace is needed because the compiler replaces '//' comments with '#'
-              // comments without checking context, so we'd end up with ws:#, the replace swaps the '#' for '//' again.
-              var url = 'ws://'.replace('#', '//');
+              var url = 'ws://';
               // Make the WebSocket subprotocol (Sec-WebSocket-Protocol) default to binary if no configuration is set.
               var subProtocols = 'binary'; // The default value is 'binary'
               // The default WebSocket options
@@ -6226,7 +6224,7 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
       var copyString = (offset, value) => stringToUTF8(value, buf + offset, 65);
       copyString(0, 'Emscripten');
       copyString(65, 'emscripten');
-      copyString(130, '7.0.4');
+      copyString(130, '7.0.5');
       copyString(195, '#1');
       copyString(260, 'wasm32');
       return 0;
