@@ -78,6 +78,18 @@ function exeDir() {
 }
 function externalRelayPath() { return path.join(exeDir(), 'relay.json'); }
 
+function langFilePath() { return path.join(exeDir(), 'lang.txt'); }
+function readSavedLang() {
+  try {
+    const v = fs.readFileSync(langFilePath(), 'utf8').trim().toLowerCase();
+    return (v === 'ru' || v === 'en') ? v : null;
+  } catch (e) { return null; }
+}
+function saveLang(lang) {
+  if (readSavedLang() === lang) return;
+  try { fs.writeFileSync(langFilePath(), lang + '\n'); } catch (e) {}
+}
+
 // Windowed-mode size/position persistence — ALL desktop platforms (win/linux/mac): players who run
 // non-fullscreen can stretch the window to any custom shape (odd resolutions, half-monitor, etc.)
 // and get the SAME window back on next launch. State lives in window.json next to the exe (same
@@ -193,7 +205,17 @@ if (!app.requestSingleInstanceLock()) {
     });
     // Load the language chooser (index.html), same as the web version, so the player picks a
     // language; it then navigates to dmcr.html?lang=... The old direct dmcr.html load forced English.
-    win.loadURL(`http://127.0.0.1:${port}/index.html`);
+    win.webContents.on('did-navigate', (e, url) => {
+      try {
+        const u = new URL(url);
+        const lang = u.searchParams.get('lang');
+        if (u.pathname === '/dmcr.html' && (lang === 'ru' || lang === 'en')) saveLang(lang);
+      } catch (err) {}
+    });
+    const savedLang = readSavedLang();
+    win.loadURL(savedLang
+      ? `http://127.0.0.1:${port}/dmcr.html?lang=${savedLang}`
+      : `http://127.0.0.1:${port}/index.html`);
 
     if (process.platform === 'darwin') {
       // Keep the renderer informed when the MacBook changes scaling or moves
@@ -218,6 +240,8 @@ if (!app.requestSingleInstanceLock()) {
     });
     win.on('enter-full-screen', () => { try { win.webContents.send('cos-fs', true); } catch (e) {} });
     win.on('leave-full-screen', () => { try { win.webContents.send('cos-fs', false); } catch (e) {} });
+    win.webContents.on('dom-ready', () => { try { win.webContents.send('cos-fs', win.isFullScreen()); } catch (e) {} });
+    try { win.setFullScreen(true); } catch (e) {};
     // Esc arms the overlay bar. The game holds pointer lock during play and re-locks off the Esc
     // gesture itself, so the preload can't rely on lock state — it needs an explicit signal. Esc is
     // NOT consumed: it still opens the in-game menu as always.
